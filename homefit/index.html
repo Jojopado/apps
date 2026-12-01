@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F5F3EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="HomeFit">
+<title>HomeFit — 居家減脂跟練（原型）</title>
+<style>
+:root{
+  --bg:#F5F3EE; --card:#FFFFFF; --ink:#1C2230; --mute:#7A8194; --line:#E7E3DA;
+  --accent:#FF6B3D; --accentD:#E8552A; --teal:#22A68C; --tealL:#E2F4EF; --blue:#4A7BF7; --blueL:#E6EDFE;
+  --warn:#C2410C; --warnL:#FFF1E8; --r:22px;
+  --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#E9E6DF;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input{font:inherit}
+.num{font-variant-numeric:tabular-nums}
+#app{max-width:440px;margin:0 auto;min-height:100vh;min-height:100dvh;background:var(--bg);position:relative;overflow:hidden}
+.screen{padding:calc(var(--safeT) + 18px) 18px calc(var(--safeB) + 96px)}
+h1{font-size:28px;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.5px}
+h2{font-size:19px;margin:0;font-weight:800}
+.sub{color:var(--mute);font-size:14px}
+.card{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:0 1px 0 rgba(28,34,48,.04),0 8px 24px -14px rgba(28,34,48,.18)}
+.gap{height:14px}
+.row{display:flex;align-items:center;gap:10px}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:13px;font-weight:700}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:58px;border-radius:18px;font-weight:800;font-size:18px;width:100%;transition:transform .08s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 10px 22px -10px rgba(255,107,61,.8)}
+.btn.dark{background:var(--ink);color:#fff}
+.btn.ghost{background:#EFECE5;color:var(--ink);height:50px;font-size:15px;font-weight:700}
+.btn.small{height:44px;font-size:15px;border-radius:14px}
+svg.ic{width:22px;height:22px;flex:none}
+/* tab bar */
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;padding:8px 8px calc(var(--safeB) + 8px);z-index:20}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:#9AA0AE;padding:4px 0}
+.tabs button.on{color:var(--ink)}
+.tabs button.on svg{color:var(--accent)}
+/* today */
+.week{display:flex;justify-content:space-between;margin-top:16px}
+.day{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mute);font-weight:700;width:44px}
+.dot{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:#ECE8E0;color:#A3A8B4}
+.dot.s{background:var(--tealL);color:var(--teal)}
+.dot.w{background:var(--blueL);color:var(--blue)}
+.dot.done{background:var(--teal);color:#fff}
+.dot.done.w{background:var(--blue)}
+.day.today .dot{outline:2.5px solid var(--ink);outline-offset:2px}
+.hero{padding:0;overflow:hidden}
+.hero-top{padding:18px 18px 10px}
+.exlist{padding:0 10px 6px}
+.exrow{display:flex;align-items:center;gap:12px;padding:8px;border-radius:14px;width:100%;text-align:left}
+.exrow:active{background:#F4F1EA}
+.thumb{width:62px;height:52px;border-radius:12px;background:#EEEAE1;flex:none;overflow:hidden}
+.thumb svg{width:100%;height:100%;display:block}
+.exrow .nm{font-weight:800;font-size:15.5px}
+.exrow .meta{font-size:13px;color:var(--mute);margin-top:2px}
+.exrow .tag{margin-left:auto;font-size:12px;color:var(--mute);font-weight:700}
+.hero-foot{padding:12px 18px 18px;display:grid;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.banner{background:var(--warnL);color:var(--warn);border-radius:16px;padding:12px 14px;font-size:14px;font-weight:600;line-height:1.45}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.stat span{font-size:12.5px;color:var(--mute);font-weight:700}
+.sect{font-size:13px;font-weight:800;color:var(--mute);margin:22px 4px 10px;letter-spacing:.5px}
+/* player */
+.player{position:fixed;inset:0;background:var(--bg);z-index:40;display:flex;flex-direction:column;max-width:440px;margin:0 auto;padding:calc(var(--safeT) + 10px) 16px calc(var(--safeB) + 14px)}
+.ptop{display:flex;align-items:center;gap:10px}
+.prog{flex:1;display:flex;gap:4px}
+.prog i{flex:1;height:5px;border-radius:3px;background:#DDD8CE}
+.prog i.d{background:var(--teal)} .prog i.c{background:var(--ink)}
+.iconbtn{width:42px;height:42px;border-radius:14px;background:#EAE6DE;display:grid;place-items:center}
+.stage{margin-top:12px;border-radius:24px;background:#EEEAE1;position:relative;overflow:hidden;flex:none}
+.stage svg{display:block;width:100%;aspect-ratio:1.2}
+.chip{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.92);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:800;display:flex;gap:6px;align-items:center}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.chip.r{left:auto;right:12px;color:var(--teal)}
+.pname{margin-top:14px}
+.pname h1{font-size:26px}
+.target{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.target b{font-size:54px;font-weight:900;letter-spacing:-2px;line-height:1}
+.target span{font-size:17px;font-weight:800;color:var(--mute)}
+.cues{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.cues li{display:flex;gap:10px;font-size:15.5px;font-weight:600;line-height:1.35}
+.cues li em{font-style:normal;flex:none;width:22px;height:22px;border-radius:7px;background:var(--ink);color:#fff;font-size:12.5px;display:grid;place-items:center;font-weight:800;margin-top:1px}
+.wt{display:flex;align-items:center;gap:8px;background:#fff;border-radius:14px;padding:4px;margin-left:auto}
+.wt button{width:36px;height:36px;border-radius:10px;background:#F1EEE7;display:grid;place-items:center}
+.wt b{min-width:56px;text-align:center;font-size:16px}
+.pbottom{margin-top:auto;display:grid;gap:10px;padding-top:12px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.three .btn{height:50px;font-size:14px;flex-direction:column;gap:2px}
+.three .btn svg{width:20px;height:20px}
+.btn.on{background:var(--tealL);color:var(--teal)}
+/* overlays */
+.ov{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;padding:calc(var(--safeT) + 14px) 18px calc(var(--safeB) + 16px);z-index:5}
+.ring{position:relative;width:220px;height:220px;margin:26px auto 8px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .c b{font-size:64px;font-weight:900;letter-spacing:-2px;line-height:1}
+.ring .c span{display:block;font-size:14px;color:var(--mute);font-weight:700;margin-top:4px}
+.next{display:flex;gap:12px;align-items:center;background:#fff;border-radius:18px;padding:10px}
+.next .thumb{width:84px;height:70px}
+.fb{display:grid;gap:10px;margin-top:18px}
+.fbb{display:flex;align-items:center;gap:14px;background:#fff;border-radius:18px;padding:16px;text-align:left;width:100%;border:2px solid transparent}
+.fbb:active{border-color:var(--ink)}
+.fbb .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none}
+.fbb b{font-size:17px} .fbb span{display:block;font-size:13px;color:var(--mute);margin-top:2px;font-weight:600}
+.sheet-bg{position:fixed;inset:0;background:rgba(20,22,30,.42);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:440px;border-radius:26px 26px 0 0;max-height:92vh;overflow:auto;padding:10px 18px calc(var(--safeB) + 20px)}
+.grab{width:42px;height:5px;border-radius:3px;background:#D6D1C6;margin:4px auto 12px}
+.seg{display:flex;background:#E8E4DC;border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;height:40px;border-radius:11px;font-weight:800;font-size:14.5px;color:#6B7180}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.lib{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.libc{background:#fff;border-radius:20px;padding:8px 8px 12px;text-align:left}
+.libc .thumb{width:100%;height:auto;aspect-ratio:1.2}
+.libc b{display:block;margin:8px 4px 0;font-size:15px}
+.libc span{display:block;margin:2px 4px 0;font-size:12px;color:var(--mute);font-weight:600}
+.field{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line);gap:12px}
+.field:last-child{border-bottom:0}
+.field label{font-weight:700;font-size:15px}
+.field small{display:block;color:var(--mute);font-weight:600;font-size:12.5px;margin-top:2px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{width:34px;height:34px;border-radius:10px;background:#F1EEE7;font-weight:800;font-size:18px}
+.stepper b{min-width:54px;text-align:center}
+.toggle{width:50px;height:30px;border-radius:15px;background:#D9D5CC;position:relative;flex:none;transition:background .15s}
+.toggle::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle.on{background:var(--teal)} .toggle.on::after{left:23px}
+.q{margin-top:18px}
+.q h3{font-size:16px;margin:0 0 8px}
+.chart{width:100%;height:150px;display:block}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px}
+.cal .h{color:var(--mute);font-weight:700}
+.cal .c{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-weight:700;color:#9AA0AE;background:#F3F0E9}
+.cal .c.s{background:var(--teal);color:#fff} .cal .c.w{background:var(--blue);color:#fff} .cal .c.t{outline:2px solid var(--ink)}
+.cal .c.x{background:none}
+.prow{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.prow:last-child{border-bottom:0}
+.prow .thumb{width:54px;height:45px}
+.input-big{width:100%;height:64px;border-radius:18px;border:2px solid var(--line);background:#fff;font-size:30px;font-weight:800;text-align:center;outline:none}
+.input-big:focus{border-color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(var(--safeB) + 92px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 16px;border-radius:14px;font-weight:700;font-size:14px;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.toast.top{bottom:auto;top:calc(var(--safeT) + 64px)}
+.done-hero{text-align:center;margin-top:30px}
+.done-hero .big{width:96px;height:96px;border-radius:32px;background:var(--teal);color:#fff;display:grid;place-items:center;margin:0 auto 16px}
+.disc{font-size:12.5px;color:var(--mute);line-height:1.6;margin-top:18px}
+.pain{background:#FFF1E8}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script src="figure.js"></script>
+<script>
+(()=>{
+const EX = HF.EX;
+const $ = (s,el=document)=>el.querySelector(s);
+const app = $('#app');
+const KEY = 'homefit.v1';
+
+/* ---------------- icons ---------------- */
+const I = {
+  home:'<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  body:'<circle cx="12" cy="5" r="2.2"/><path d="M8 21l2-7-3-2 2-4h6l2 4-3 2 2 7"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  play:'<path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  check:'<path d="M4.5 12.5 9.5 17.5 19.5 6.5"/>',
+  skip:'<path d="M5 5l9 7-9 7zM18 5v14"/>',
+  swap:'<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
+  alert:'<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  walk:'<circle cx="13" cy="4.5" r="2"/><path d="M10 21l2-6 3 3v4M8 12l2-4 3 1 2 4 3 1M12 15l-1-5"/>',
+  dumb:'<path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/>',
+  moon:'<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>',
+  down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+  ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+  weight:'<path d="M6 8h12l2 12H4z"/><circle cx="12" cy="5" r="2.2"/>',
+  pause:'<path d="M8 5v14M16 5v14"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  ruler:'<path d="M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  scale:'<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0l-4 4"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>'
+};
+const ic = (n, cls='ic', sw=2.2) => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+
+/* ---------------- dates ---------------- */
+const pad = n => String(n).padStart(2,'0');
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => { const q = new URLSearchParams(location.search).get('date'); return q ? new Date(q+'T12:00') : new Date(); };
+const parse = k => new Date(k+'T12:00');
+const daysBetween = (a,b) => Math.round((parse(dkey(b)) - parse(dkey(a)))/864e5);
+const WD = ['日','一','二','三','四','五','六'];
+
+/* ---------------- state ---------------- */
+function defaults(){
+  const ex = {};
+  for (const id in EX){ const e = EX[id]; if (e.kind==='walk') continue;
+    ex[id] = { reps: e.reps||null, secs: e.secs||null, bonus:0, simple:false, weight: e.load==='kb' ? 8 : (e.w0||null), easy:0, hard:0, suggestUp:false };
+  }
+  return { v:1, onboarded:false,
+    profile:{ goal:'fat', kb:8, dbMax:12, dbStep:2, days:3, pain:'no', flat:true, leg:true, balance:true, height:172, start: dkey(today()) },
+    ex, log:[], body:{ weight:[{d:dkey(today()), v:72}], waist:[] }, rest:{} };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch(e){ S = defaults(); }
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+/* ---------------- plan ---------------- */
+const SCHED = { 2:{1:'s',2:'w',4:'s',6:'w'}, 3:{1:'s',2:'w',3:'s',5:'s',6:'w'}, 4:{1:'s',2:'s',3:'w',4:'s',5:'s',6:'w'} };
+function typeFor(d){ return SCHED[S.profile.days][d.getDay()] || 'r'; }
+function weekNo(){ return Math.min(4, Math.floor(Math.max(0, daysBetween(parse(S.profile.start), today()))/7) + 1); }
+const SESS = {
+  A:['squat','deadlift','floorpress','row','deadbug'],
+  B:['squat','bridge','press','row','plank'],
+  BAL:['singleleg','shortfoot']
+};
+const SHORT = { A:['squat','deadlift','row','deadbug'], B:['squat','bridge','row','plank'] };
+function nextVariant(){ return S.log.filter(l=>l.type==='s').length % 2 ? 'B' : 'A'; }
+function baseSets(){ return weekNo()===1 ? 1 : 2; }
+function itemFor(id, short){
+  const e = EX[id], st = S.ex[id];
+  const sets = short ? 1 : Math.min(3, (['singleleg','shortfoot'].includes(id) ? (weekNo()===1?1:2) : baseSets()) + st.bonus);
+  return { id, sets, reps: st.reps, secs: st.secs, weight: st.weight, simple: st.simple };
+}
+function buildSession(type, short){
+  if (type==='w'){ const min = short ? 8 : [15,20,25,25][weekNo()-1]; return { type:'w', short, items:[{id:'walk', sets:1, secs:min*60}] }; }
+  const v = nextVariant();
+  const ids = short ? SHORT[v] : SESS[v].concat(SESS.BAL);
+  return { type:'s', variant:v, short, items: ids.map(id=>itemFor(id, short)) };
+}
+function estMin(sess){
+  if (sess.type==='w') return Math.round(sess.items[0].secs/60);
+  let s = 0;
+  for (const it of sess.items){ const e = EX[it.id]; const sides = e.perSide?2:1;
+    const work = e.kind==='hold' ? it.secs*sides : (it.reps*sides*(e.holdEach?e.holdEach+1:3.2));
+    s += it.sets*(work + 60) + 20; }
+  return Math.max(5, Math.round(s/60));
+}
+const variantOf = (id, simple) => simple && EX[id].simple ? EX[id].simple : EX[id].std;
+function amountText(it){
+  const e = EX[it.id];
+  if (e.kind==='walk') return `${Math.round(it.secs/60)} 分鐘`;
+  const per = e.perSide ? '・左右各' : '';
+  return e.kind==='hold' ? `${it.sets} 組 × ${it.secs} 秒${per}` : `${it.sets} 組 × ${it.reps} 下${per}`;
+}
+
+/* ---------------- toast ---------------- */
+let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.toggle('top', !!document.getElementById('player')); t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),1800); }
+const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+
+/* ---------------- thumbs ---------------- */
+function thumb(id, simple, cls='thumb', still){
+  return `<div class="${cls}" data-anim="${id}" data-simple="${simple?1:0}" ${still?'data-still="1"':''}><svg></svg></div>`;
+}
+function hydrate(root=app){
+  root.querySelectorAll('[data-anim]').forEach((el,i)=>{
+    const id = el.dataset.anim, v = variantOf(id, el.dataset.simple==='1');
+    HF.mount(el.querySelector('svg'), v, { offset: i*370 });
+  });
+}
+
+/* ================= ONBOARDING ================= */
+function segHTML(name, opts, val){
+  return `<div class="seg" data-seg="${name}">${opts.map(([k,l])=>`<button data-v="${k}" class="${String(val)===String(k)?'on':''}">${l}</button>`).join('')}</div>`;
+}
+function bindSegs(root, onChange){
+  root.querySelectorAll('[data-seg]').forEach(seg=>{
+    seg.addEventListener('click', ev=>{ const b = ev.target.closest('button'); if(!b) return;
+      seg.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+      onChange(seg.dataset.seg, b.dataset.v); });
+  });
+}
+function renderOnboard(){
+  const p = S.profile;
+  app.innerHTML = `<div class="screen" style="padding-bottom:calc(var(--safeB) + 24px)">
+    <div class="stage" style="margin-top:0">${'<svg id="obFig"></svg>'}</div>
+    <div class="gap"></div>
+    <h1>先回答 4 題，<br>馬上給你今天的課表</h1>
+    <p class="sub" style="margin:8px 0 0">已經幫你填好了，不對再改。之後都能在「設定」調整。</p>
+    <div class="q"><h3>1. 主要目標</h3>${segHTML('goal',[['fat','減脂'],['habit','養成運動習慣']],p.goal)}</div>
+    <div class="q"><h3>2. 器材</h3>
+      <div class="card" style="padding:4px 16px">
+        <div class="field"><div><label>壺鈴</label><small>公斤</small></div>${stepperHTML('kb',p.kb,' kg')}</div>
+        <div class="field"><div><label>可調啞鈴（最重）</label><small>單支能調到的最大重量</small></div>${stepperHTML('dbMax',p.dbMax,' kg')}</div>
+      </div></div>
+    <div class="q"><h3>3. 每週能練肌力幾天</h3>${segHTML('days',[[2,'2 天'],[3,'3 天'],[4,'4 天']],p.days)}
+      <p class="sub" style="margin:8px 2px 0">另外每週 2 次快走，星期日休息。</p></div>
+    <div class="q"><h3>4. 現在有會影響運動的疼痛、受傷或醫療限制嗎？</h3>${segHTML('pain',[['no','沒有'],['unsure','不確定'],['yes','有']],p.pain)}
+      <p class="sub" style="margin:8px 2px 0" id="painNote"></p></div>
+    <div class="q"><h3>訓練偏好（選填）</h3>
+      <div class="card" style="padding:4px 16px">
+        ${toggleRow('flat','扁平足','深蹲提醒膝蓋對準腳尖',p.flat)}
+        ${toggleRow('leg','長短腳','只用雙腳站或躺著的動作',p.leg)}
+        ${toggleRow('balance','單腳站不穩','不排單腳、跳躍動作',p.balance)}
+      </div></div>
+    <p class="disc">本 App 提供一般運動與健康資訊，不提供醫療診斷或治療。運動前請依自身狀況選擇強度；若出現疼痛、暈眩、胸悶、呼吸異常，請停止並尋求專業協助。有既有疾病、受傷或不確定是否適合運動者，開始前請諮詢醫療專業人員。</p>
+    <div class="gap"></div>
+    <button class="btn primary" id="obGo">我了解，開始 ${ic('play')}</button>
+  </div>`;
+  HF.mount($('#obFig'), EX.squat.std);
+  const painNote = () => { const v = S.profile.pain; $('#painNote').textContent = v==='no' ? '' : (v==='yes' ? '建議先給醫師或物理治療師評估。所有動作會先用簡化版，練習中有痛就按「不舒服」。' : '所有動作會先用簡化版，覺得太簡單再換回標準版。'); };
+  painNote();
+  bindSegs(app, (k,v)=>{ S.profile[k] = k==='days' ? +v : v; painNote(); });
+  bindSteppers(app);
+  bindToggles(app);
+  $('#obGo').onclick = ()=>{
+    if (S.profile.pain!=='no') for (const id in S.ex) S.ex[id].simple = true;
+    S.onboarded = true; S.profile.start = dkey(today()); save(); go('today');
+  };
+}
+function stepperHTML(key, val, unit){ return `<div class="stepper" data-step="${key}"><button data-d="-1">−</button><b class="num">${val}${unit}</b><button data-d="1">+</button></div>`; }
+function bindSteppers(root, after){
+  root.querySelectorAll('[data-step]').forEach(st=>{
+    st.addEventListener('click', ev=>{ const b = ev.target.closest('button'); if(!b) return;
+      const k = st.dataset.step, d = +b.dataset.d, p = S.profile;
+      const lim = { kb:[4,32,2], dbMax:[2,40,1], dbStep:[0.5,5,0.5] }[k];
+      p[k] = Math.max(lim[0], Math.min(lim[1], +(p[k] + d*lim[2]).toFixed(1)));
+      st.querySelector('b').textContent = p[k] + ' kg';
+      if (k==='kb'){ for (const id in S.ex) if (EX[id].load==='kb') S.ex[id].weight = p.kb; }
+      save(); after && after(); });
+  });
+}
+function toggleRow(key, label, small, on){ return `<div class="field"><div><label>${label}</label><small>${small}</small></div><button class="toggle ${on?'on':''}" data-tog="${key}" aria-label="${label}"></button></div>`; }
+function bindToggles(root){ root.querySelectorAll('[data-tog]').forEach(t=> t.onclick = ()=>{ const k=t.dataset.tog; S.profile[k] = !S.profile[k]; t.classList.toggle('on', S.profile[k]); save(); }); }
+
+/* ================= TODAY ================= */
+function renderToday(){
+  const d = today(), k = dkey(d), p = S.profile;
+  let type = typeFor(d);
+  const restMarked = S.rest[k];
+  const doneToday = S.log.filter(l=>l.date===k);
+  const sess = type==='r' ? null : buildSession(type, false);
+  const short = type==='r' ? null : buildSession(type, true);
+  // week strip (Mon..Sun)
+  const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay()+6)%7));
+  let wk = '';
+  for (let i=0;i<7;i++){ const x = new Date(mon); x.setDate(mon.getDate()+i); const kk = dkey(x), t = typeFor(x);
+    const done = S.log.some(l=>l.date===kk);
+    const icn = done ? 'check' : (t==='s'?'dumb':t==='w'?'walk':'moon');
+    wk += `<div class="day ${kk===k?'today':''}"><div class="dot ${t==='s'?'s':t==='w'?'w':''} ${done?'done':''}">${ic(icn,'ic',2.4)}</div>${WD[x.getDay()]}</div>`; }
+  const thisWeekDone = (()=>{ let n=0; for(let i=0;i<7;i++){ const x=new Date(mon); x.setDate(mon.getDate()+i); if (S.log.some(l=>l.date===dkey(x))) n++; } return n; })();
+  const planned = Object.keys(SCHED[p.days]).length;
+  const waist = S.body.waist.at(-1), w7 = avg7(S.body.weight);
+  let hero;
+  if (doneToday.length){
+    const l = doneToday.at(-1);
+    hero = `<div class="card" style="text-align:center;padding:26px 18px">
+      <div class="done-hero" style="margin:0"><div class="big">${ic('check','ic',3).replace('class="ic"','class="ic" style="width:48px;height:48px"')}</div></div>
+      <h2>今天完成了</h2><p class="sub" style="margin:6px 0 16px">${l.type==='s'?'肌力 '+(l.variant||''):'快走'}・${Math.max(1,Math.round(l.dur/60))} 分鐘。明天見。</p>
+      <button class="btn ghost" data-act="again">${ic('plus')} 想再動一下：快走 8 分鐘</button></div>`;
+  } else if (type==='r' || restMarked){
+    hero = `<div class="card" style="padding:22px 18px">
+      <div class="row"><div class="dot" style="width:52px;height:52px">${ic('moon')}</div><div><h2>${restMarked?'今天休息':'休息日'}</h2><div class="sub">休息也是計畫的一部分，不用補課。</div></div></div>
+      <div class="gap"></div>
+      <div class="two"><button class="btn ghost" data-act="walk8">${ic('walk')} 輕鬆快走 8 分</button>
+      ${restMarked?`<button class="btn ghost" data-act="unrest">${ic('back')} 改回要練</button>`:`<button class="btn ghost" data-act="bal">${ic('body')} 平衡 5 分鐘</button>`}</div></div>`;
+  } else {
+    const title = type==='s' ? `肌力 ${sess.variant}` : '快走';
+    const color = type==='s' ? 'var(--teal)' : 'var(--blue)';
+    hero = `<div class="card hero">
+      <div class="hero-top spread"><div><div class="pill" style="background:${type==='s'?'var(--tealL)':'var(--blueL)'};color:${color}">${ic(type==='s'?'dumb':'walk','ic',2.4)} 今天</div>
+        <h1 style="margin-top:10px">${title}</h1><div class="sub num" style="margin-top:4px">約 ${estMin(sess)} 分鐘・第 ${weekNo()} 週</div></div></div>
+      <div class="hero-foot" style="padding-top:4px">
+        <button class="btn primary" data-act="start">${ic('play')} 開始</button>
+        <div class="two"><button class="btn ghost" data-act="short">${ic('bolt')} 8 分鐘版</button><button class="btn ghost" data-act="rest">${ic('moon')} 今天休息</button></div>
+      </div>
+      <div class="exlist">${sess.items.map(it=>{ const e=EX[it.id];
+        const bal = ['singleleg','shortfoot'].includes(it.id);
+        return `<button class="exrow" data-detail="${it.id}">${thumb(it.id, it.simple)}<div><div class="nm">${e.name}${it.simple && e.simple && e.simple!==e.std?`<span class="pill" style="background:#F1EEE7;color:var(--mute);padding:2px 8px;margin-left:6px;font-size:11.5px">${e.simple.label}</span>`:''}</div><div class="meta num">${amountText(it)}${it.weight && e.load?`・${it.weight} kg`:''}</div></div><span class="tag">${bal?'平衡':''}</span></button>`; }).join('')}</div></div>`;
+  }
+  app.innerHTML = `<div class="screen">
+    <div class="spread"><div><div class="sub" style="font-weight:700">${d.getMonth()+1} 月 ${d.getDate()} 日・星期${WD[d.getDay()]}</div><h1 style="margin-top:4px">今天動一下</h1></div></div>
+    <div class="week">${wk}</div>
+    <div class="gap"></div>
+    ${p.pain==='yes'?`<div class="banner">${ic('alert','ic',2.2).replace('class="ic"','class="ic" style="width:18px;height:18px;vertical-align:-3px"')} 你有標記疼痛或受傷：建議先給醫師或物理治療師評估。練習中有痛，就按「不舒服」。</div><div class="gap"></div>`:''}
+    ${hero}
+    <div class="sect">進度</div>
+    <div class="two">
+      <button class="card stat" data-act="waist" style="text-align:left"><span>${ic('ruler','ic',2).replace('class="ic"','class="ic" style="width:16px;height:16px;vertical-align:-3px"')} 腰圍</span><b class="num">${waist?waist.v+'<small style="font-size:15px"> cm</small>':'<small style="font-size:15px;color:var(--accent)">量一下 ＋</small>'}</b><span>${waist?changeTxt(S.body.waist,' cm'):'肚臍那一圈，每週一次'}</span></button>
+      <button class="card stat" data-act="weight" style="text-align:left"><span>${ic('scale','ic',2).replace('class="ic"','class="ic" style="width:16px;height:16px;vertical-align:-3px"')} 體重 7 日平均</span><b class="num">${w7!=null?w7.toFixed(1)+'<small style="font-size:15px"> kg</small>':'—'}</b><span>本週完成 ${thisWeekDone}/${planned}</span></button>
+    </div>
+    <p class="disc">一般運動資訊，非醫療建議。疼痛、暈眩、胸悶請停止並就醫。</p>
+  </div>`;
+  hydrate();
+  app.onclick = ev=>{
+    const a = ev.target.closest('[data-act]'), dt = ev.target.closest('[data-detail]');
+    if (dt){ openDetail(dt.dataset.detail); return; }
+    if (!a) return;
+    const act = a.dataset.act;
+    if (act==='start') startPlayer(sess);
+    if (act==='short') startPlayer(short);
+    if (act==='rest'){ S.rest[k]=1; save(); renderToday(); toast('好，今天休息。不用補課'); }
+    if (act==='unrest'){ delete S.rest[k]; save(); renderToday(); }
+    if (act==='walk8' || act==='again') startPlayer(buildSession('w', true));
+    if (act==='bal') startPlayer({type:'s', variant:'平衡', short:true, items:SESS.BAL.map(id=>itemFor(id,false))});
+    if (act==='waist') openInput('waist');
+    if (act==='weight') openInput('weight');
+  };
+}
+function avg7(arr){ if(!arr.length) return null; const last = parse(arr.at(-1).d); const xs = arr.filter(x=> (last-parse(x.d))/864e5 < 7); return xs.reduce((s,x)=>s+x.v,0)/xs.length; }
+function changeTxt(arr, u){ if (arr.length<2) return '第一筆紀錄'; const d = arr.at(-1).v - arr[0].v; return (d<=0?'比開始 ':'比開始 +') + d.toFixed(1) + u; }
+
+/* ================= INPUT SHEET ================= */
+function openInput(kind){
+  const isW = kind==='weight', arr = S.body[kind], last = arr.at(-1);
+  const bg = document.createElement('div'); bg.className='sheet-bg';
+  bg.innerHTML = `<div class="sheet"><div class="grab"></div>
+    <h2>${isW?'記錄體重':'記錄腰圍'}</h2>
+    <p class="sub" style="margin:6px 0 14px">${isW?'早上起床、上完廁所後量。App 看 7 日平均，單日起伏不用在意。':'用軟尺量肚臍那一圈，吐氣後量，每週同一天。'}</p>
+    <div class="row"><button class="btn ghost" style="width:64px" data-d="-1">${ic('minus')}</button>
+    <input class="input-big num" id="inBig" type="number" inputmode="decimal" step="0.1" value="${last?last.v:(isW?72:90)}">
+    <button class="btn ghost" style="width:64px" data-d="1">${ic('plus')}</button></div>
+    <p class="sub" style="text-align:center;margin:8px 0 16px">${isW?'公斤':'公分'}</p>
+    <button class="btn dark" id="inSave">儲存</button></div>`;
+  document.body.appendChild(bg);
+  const inp = $('#inBig', bg);
+  bg.onclick = ev=>{ if (ev.target===bg){ bg.remove(); return; }
+    const b = ev.target.closest('[data-d]'); if (b){ inp.value = (+inp.value + (+b.dataset.d)*(isW?0.1:0.5)).toFixed(1); } };
+  $('#inSave', bg).onclick = ()=>{
+    const v = +(+inp.value).toFixed(1); if (!v || v<20 || v>250){ toast('數字怪怪的，再確認一下'); return; }
+    const k = dkey(today()); const i = arr.findIndex(x=>x.d===k);
+    if (i>=0) arr[i].v = v; else arr.push({d:k, v}); arr.sort((a,b)=>a.d<b.d?-1:1);
+    save(); bg.remove(); toast('已記錄'); route();
+  };
+}
+
+/* ================= DETAIL SHEET ================= */
+function openDetail(id, inPlayer){
+  const e = EX[id]; let simple = S.ex[id] ? S.ex[id].simple : false;
+  const hasSimple = e.simple && e.simple!==e.std;
+  const bg = document.createElement('div'); bg.className='sheet-bg';
+  const draw = ()=>{
+    const v = variantOf(id, simple);
+    bg.innerHTML = `<div class="sheet"><div class="grab"></div>
+      <div class="stage" style="margin-top:0"><svg id="dFig"></svg><div class="chip"><i></i>${e.focus}</div></div>
+      <div class="gap"></div>
+      <div class="spread"><div><h1 style="font-size:24px">${e.name}</h1><div class="sub" style="margin-top:3px">${e.gear}・${e.tempo}</div></div></div>
+      ${hasSimple?`<div class="gap"></div>${segHTML('ver',[[0,'標準版'],[1,'簡化版：'+e.simple.label]], simple?1:0)}`:''}
+      ${simple && hasSimple?`<p class="sub" style="margin:10px 2px 0;color:var(--ink);font-weight:600">${e.simple.desc}</p>`:''}
+      <div class="sect" style="margin-top:18px">怎麼做</div>
+      <ul class="cues">${e.cues.map((c,i)=>`<li><em>${i+1}</em>${c}</li>`).join('')}</ul>
+      <div class="sect">常見錯誤</div>
+      <ul class="cues">${e.mistakes.map(c=>`<li><em style="background:var(--accent)">${ic('x','ic',3).replace('class="ic"','class="ic" style="width:12px;height:12px"')}</em>${c}</li>`).join('')}</ul>
+      <div class="sect">給你的提醒</div>
+      <div class="banner" style="background:var(--tealL);color:#13705E">${e.note}</div>
+      <div class="gap"></div>
+      <button class="btn dark" id="dClose">${inPlayer?'回到訓練':'關閉'}</button></div>`;
+    HF.mount($('#dFig', bg), v);
+    bindSegs(bg, (k,val)=>{ simple = val==='1'; if (S.ex[id]){ S.ex[id].simple = simple; save(); } draw(); });
+    $('#dClose', bg).onclick = ()=>{ bg.remove(); if (!inPlayer) route(); else inPlayer(); };
+  };
+  bg.onclick = ev=>{ if (ev.target===bg){ bg.remove(); if (!inPlayer) route(); else inPlayer(); } };
+  draw();
+  document.body.appendChild(bg);
+}
+
+/* ================= PLAYER ================= */
+let P = null, wakeLock = null;
+function startPlayer(sess){
+  P = { sess, i:0, set:1, side:0, phase:'work', t0: Date.now(), done:[], timer:null, remain:0, running:false };
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); } catch(e){}
+  const el = document.createElement('div'); el.className='player'; el.id='player';
+  document.body.appendChild(el);
+  drawPlayer();
+}
+function curItem(){ return P.sess.items[P.i]; }
+function stopTimer(){ clearInterval(P.timer); P.timer=null; P.running=false; }
+function closePlayer(save_){
+  stopTimer();
+  if (save_ && P.done.length){
+    S.log.push({ date:dkey(today()), type:P.sess.type, variant:P.sess.variant, short:P.sess.short, dur: Math.round((Date.now()-P.t0)/1000), items:P.done });
+    save();
+  }
+  try{ wakeLock && wakeLock.release(); }catch(e){}
+  $('#player') && $('#player').remove(); P = null; route();
+}
+function progHTML(){ return `<div class="prog">${P.sess.items.map((_,k)=>`<i class="${k<P.i?'d':k===P.i?'c':''}"></i>`).join('')}</div>`; }
+function fmt(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+pad(s%60); }
+
+function drawPlayer(){
+  const el = $('#player'); if (!el) return;
+  const it = curItem(), e = EX[it.id], st = S.ex[it.id];
+  const simple = st ? st.simple : false;
+  const v = variantOf(it.id, simple);
+  const hasSimple = e.simple && e.simple!==e.std;
+  const isHold = e.kind==='hold', isWalk = e.kind==='walk';
+  const sideTxt = e.perSide ? (isHold ? (P.side===0?'左腳站':'右腳站') : '左右各') : '';
+  let target;
+  if (isWalk) target = `<b class="num" id="tBig">${fmt(P.running||P.remain ? P.remain : it.secs)}</b><span>${P.running?'快走中':'分鐘'}</span>`;
+  else if (isHold) target = `<b class="num" id="tBig">${P.running ? Math.ceil(P.remain) : st.secs}</b><span>秒${sideTxt?'・'+sideTxt:''}</span>`;
+  else target = `<b class="num">${st.reps}</b><span>下${sideTxt?'・'+sideTxt:''}${e.holdEach?`・每下停 ${e.holdEach} 秒`:''}</span>`;
+  const wtHTML = (e.load==='db' && !(simple && !v.eq)) ? `<div class="wt"><button data-w="-1">${ic('minus','ic',2.6)}</button><b class="num">${st.weight} kg</b><button data-w="1">${ic('plus','ic',2.6)}</button></div>` : (e.load==='kb' ? `<div class="pill" style="background:#fff;margin-left:auto">${ic('weight','ic',2).replace('class="ic"','class="ic" style="width:16px;height:16px"')} ${S.profile.kb} kg</div>` : '');
+  let primary;
+  if (isWalk) primary = P.running ? `<button class="btn dark" data-p="pause">${ic('pause')} 暫停</button>` : `<button class="btn primary" data-p="go">${ic('play')} ${P.remain?'繼續':'開始快走'}</button>`;
+  else if (isHold) primary = P.running ? `<button class="btn dark" data-p="stophold">${ic('check')} 提早結束這組</button>` : `<button class="btn primary" data-p="go">${ic('play')} 開始計時</button>`;
+  else primary = `<button class="btn primary" data-p="done">${ic('check')} 完成這組</button>`;
+  el.innerHTML = `
+    <div class="ptop"><button class="iconbtn" data-p="exit" aria-label="離開">${ic('x')}</button>${progHTML()}<div class="num sub" style="font-weight:800;min-width:44px;text-align:right" id="elapsed">${fmt((Date.now()-P.t0)/1000)}</div></div>
+    <div class="stage"><svg id="pFig"></svg><div class="chip"><i></i>${e.focus}</div>${hasSimple&&simple?`<div class="chip r">簡化版</div>`:''}</div>
+    <div class="pname spread"><div><div class="sub" style="font-weight:800">${isWalk?'有氧':`第 ${P.set} / ${it.sets} 組`}</div><h1>${e.name}</h1></div><button class="iconbtn" data-p="info" aria-label="動作說明">${ic('info')}</button></div>
+    <div class="spread" style="align-items:flex-end"><div class="target">${target}</div>${wtHTML}</div>
+    ${st && st.suggestUp ? `<div class="banner" style="background:var(--tealL);color:#13705E;margin-top:10px;padding:9px 12px">上次覺得太簡單：可以試著加一級重量。</div>` : ''}
+    <ul class="cues">${e.cues.map((c,i)=>`<li><em>${i+1}</em>${c}</li>`).join('')}</ul>
+    <div class="pbottom">
+      ${isWalk ? `<div class="two"><button class="btn ghost" data-p="finishwalk">${ic('check')} 結束快走</button><button class="btn ghost" data-p="pain">${ic('alert')} 不舒服</button></div>` :
+      `<div class="three">
+        <button class="btn ghost ${simple?'on':''}" data-p="simple" ${hasSimple?'':'disabled style="opacity:.4"'}>${ic('swap')}<span>${simple?'換回標準':'換簡化版'}</span></button>
+        <button class="btn ghost" data-p="pain">${ic('alert')}<span>不舒服</span></button>
+        <button class="btn ghost" data-p="skip">${ic('skip')}<span>跳過</span></button></div>`}
+      ${primary}
+    </div>`;
+  HF.mount($('#pFig', el), v);
+  el.onclick = onPlayerClick;
+  clearInterval(P.clock); const t0 = P.t0; const ck = setInterval(()=>{ const x=$('#elapsed'); if(x) x.textContent = fmt((Date.now()-t0)/1000); else clearInterval(ck); }, 1000); P.clock = ck;
+}
+
+function onPlayerClick(ev){
+  const b = ev.target.closest('[data-p],[data-w]'); if (!b || !P) return;
+  const it = curItem(), e = EX[it.id], st = S.ex[it.id];
+  if (b.dataset.w){ const p = S.profile; st.weight = Math.max(p.dbStep, Math.min(p.dbMax, +(st.weight + (+b.dataset.w)*p.dbStep).toFixed(1))); st.suggestUp=false; save(); $('.wt b').textContent = st.weight+' kg'; return; }
+  const a = b.dataset.p;
+  if (a==='exit'){ confirmSheet('要結束今天的訓練嗎？', P.done.length?`已完成的 ${P.done.length} 個動作會記錄下來。`:'還沒完成任何動作。', '結束', ()=>closePlayer(true)); }
+  if (a==='info'){ stopTimer(); openDetail(it.id, ()=>drawPlayer()); }
+  if (a==='simple'){ if (!e.simple || e.simple===e.std) return; st.simple = !st.simple; save(); drawPlayer(); toast(st.simple?'已換成簡化版：'+e.simple.label:'已換回標準版'); }
+  if (a==='skip'){ stopTimer(); P.done.push({id:it.id, skipped:true}); nextExercise(); }
+  if (a==='pain') painSheet();
+  if (a==='done'){ buzz(40); afterSet(); }
+  if (a==='go'){ startTimer(); }
+  if (a==='pause'){ stopTimer(); drawPlayer(); }
+  if (a==='stophold'){ stopTimer(); holdDone(); }
+  if (a==='finishwalk'){ stopTimer(); P.done.push({id:'walk', secs: it.secs - (P.remain||it.secs)}); finish(); }
+}
+function startTimer(){
+  const it = curItem(), e = EX[it.id];
+  if (e.kind==='walk'){ if (!P.remain) P.remain = it.secs; }
+  else P.remain = S.ex[it.id].secs;
+  P.running = true; drawPlayer();
+  let last = Date.now();
+  P.timer = setInterval(()=>{
+    const now = Date.now(); P.remain -= (now-last)/1000; last = now;
+    const big = $('#tBig'); if (big) big.textContent = e.kind==='walk' ? fmt(P.remain) : Math.ceil(P.remain);
+    if (P.remain<=3.05 && P.remain>2.95) buzz(30);
+    if (P.remain<=0){ stopTimer(); buzz([80,60,80]);
+      if (e.kind==='walk'){ P.done.push({id:'walk', secs:it.secs}); finish(); } else holdDone(); }
+  }, 100);
+}
+function holdDone(){
+  const it = curItem(), e = EX[it.id];
+  if (e.perSide && P.side===0){ P.side = 1; P.remain = 0; restScreen(8, '換另一腳'); return; }
+  P.side = 0; afterSet();
+}
+function afterSet(){
+  const it = curItem(), e = EX[it.id];
+  if (P.set < it.sets){ P.set++; restScreen(e.id==='deadbug'||e.id==='plank'||e.id==='shortfoot'||e.id==='singleleg' ? 40 : 60); }
+  else feedbackScreen();
+}
+function nextExercise(){
+  P.i++; P.set = 1; P.side = 0; P.remain = 0;
+  if (P.i >= P.sess.items.length) finish(); else drawPlayer();
+}
+
+/* ---- 休息 ---- */
+function restScreen(secs, label){
+  const el = $('#player');
+  const it = curItem();
+  const ov = document.createElement('div'); ov.className='ov';
+  const C = 2*Math.PI*96;
+  ov.innerHTML = `<div class="ptop"><div style="width:42px"></div>${progHTML()}<div style="width:44px"></div></div>
+    <div class="ring"><svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="96" stroke="#E2DDD3" stroke-width="14" fill="none"/><circle id="rArc" cx="110" cy="110" r="96" stroke="var(--teal)" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
+    <div class="c"><div><b class="num" id="rNum">${secs}</b><span>${label||'休息一下'}</span></div></div></div>
+    <div class="two" style="margin:8px 0 18px"><button class="btn ghost" id="rAdd">${ic('plus')} 15 秒</button><button class="btn ghost" id="rSkip">${ic('skip')} 跳過休息</button></div>
+    <div class="sect" style="margin-top:0">接下來</div>
+    <div class="next">${thumb(it.id, S.ex[it.id].simple)}<div><b style="font-size:17px">${EX[it.id].name}</b><div class="sub num">${label?label:`第 ${P.set} / ${it.sets} 組`}</div></div></div>
+    <div style="margin-top:auto" class="sub">喝口水、深呼吸。痠是正常的，痛就不要硬撐。</div>`;
+  el.appendChild(ov); hydrate(ov);
+  let total = secs, remain = secs, last = Date.now();
+  const end = ()=>{ clearInterval(iv); ov.remove(); buzz([60,40,60]); drawPlayer(); };
+  const iv = setInterval(()=>{ const now=Date.now(); remain -= (now-last)/1000; last=now;
+    $('#rNum', ov).textContent = Math.max(0,Math.ceil(remain));
+    $('#rArc', ov).setAttribute('stroke-dashoffset', (C*(1-Math.max(0,remain)/total)).toFixed(1));
+    if (remain<=0) end(); }, 100);
+  $('#rAdd', ov).onclick = ()=>{ remain += 15; total += 15; };
+  $('#rSkip', ov).onclick = end;
+  P.restIv = iv;
+}
+
+/* ---- 回饋（每個動作做完問一次）---- */
+function feedbackScreen(){
+  const el = $('#player'), it = curItem(), e = EX[it.id];
+  const weighted = e.load==='db';
+  const ov = document.createElement('div'); ov.className='ov';
+  ov.innerHTML = `<div class="ptop"><div style="width:42px"></div>${progHTML()}<div style="width:44px"></div></div>
+    <div style="margin-top:22px" class="row">${thumb(it.id, S.ex[it.id].simple)}<div><div class="sub" style="font-weight:800">完成</div><h1 style="font-size:24px">${e.name}</h1></div></div>
+    <h2 style="margin-top:24px">剛剛感覺怎麼樣？</h2><p class="sub" style="margin:4px 0 0">下次會照你的感覺自動調整。</p>
+    <div class="fb">
+      <button class="fbb" data-f="easy"><div class="ico" style="background:var(--tealL);color:var(--teal)">${ic('up')}</div><div><b>太簡單</b><span>連續兩次就幫你加量</span></div></button>
+      <button class="fbb" data-f="ok"><div class="ico" style="background:#EEF0F4;color:var(--ink)">${ic('ok')}</div><div><b>剛好</b><span>維持原本的設定</span></div></button>
+      <button class="fbb" data-f="hard"><div class="ico" style="background:var(--warnL);color:var(--warn)">${ic('down')}</div><div><b>太難</b><span>${e.simple&&e.simple!==e.std?'下次換簡化版':'下次減少次數'}</span></div></button>
+      ${weighted?`<button class="fbb" data-f="heavy"><div class="ico" style="background:var(--warnL);color:var(--warn)">${ic('weight')}</div><div><b>重量太重</b><span>下次降一級重量</span></div></button>`:''}
+    </div>`;
+  el.appendChild(ov); hydrate(ov);
+  ov.onclick = ev=>{ const b = ev.target.closest('[data-f]'); if(!b) return;
+    const msg = adapt(it.id, b.dataset.f);
+    P.done.push({id:it.id, sets:it.sets, reps:S.ex[it.id].reps, secs:S.ex[it.id].secs, weight:S.ex[it.id].weight, fb:b.dataset.f});
+    ov.remove(); if (msg) toast(msg);
+    if (P.i+1 < P.sess.items.length){ P.i++; P.set=1; P.side=0; restScreen(30, '換下一個動作'); }
+    else finish();
+  };
+}
+/* GPT 第 2 輪共識的微調規則：一次只改一項；次數 → 組數 → 重量；太難先換簡化版 */
+function adapt(id, f){
+  const e = EX[id], st = S.ex[id]; const hold = e.kind==='hold';
+  const hasSimple = e.simple && e.simple!==e.std;
+  if (f==='ok'){ st.easy=0; st.hard=0; save(); return ''; }
+  if (f==='easy'){
+    st.hard=0; st.easy++;
+    if (st.easy < 2){ save(); return '記下了，再一次太簡單就加量'; }
+    st.easy = 0;
+    if (st.simple && hasSimple){ st.simple=false; save(); return '下次換回標準版'; }
+    if (hold){ if (st.secs < e.max){ st.secs = Math.min(e.max, st.secs+5); save(); return `下次每組 ${st.secs} 秒`; } }
+    else if (st.reps < (e.max||12)){ st.reps = Math.min(e.max||12, st.reps+2); save(); return `下次每組 ${st.reps} 下`; }
+    if (st.bonus < 1 && baseSets()+st.bonus < 3){ st.bonus++; save(); return '下次多一組'; }
+    if (e.load==='db'){ st.suggestUp = true; save(); return '下次可以加一級重量'; }
+    save(); return '已經到上限，維持就很好';
+  }
+  if (f==='heavy'){ const p=S.profile; st.weight = Math.max(p.dbStep, +(st.weight - p.dbStep).toFixed(1)); st.easy=0; save(); return `下次用 ${st.weight} kg`; }
+  if (f==='hard'){
+    st.easy=0; st.hard++;
+    if (!st.simple && hasSimple){ st.simple = true; save(); return '下次用簡化版：'+e.simple.label; }
+    if (hold){ st.secs = Math.max(e.min, st.secs-5); save(); return `下次每組 ${st.secs} 秒`; }
+    if (st.reps > e.min){ st.reps = Math.max(e.min, st.reps-2); save(); return `下次每組 ${st.reps} 下`; }
+    if (st.bonus > 0){ st.bonus--; save(); return '下次少一組'; }
+    save(); return '已經是最輕鬆的版本，不舒服就先跳過';
+  }
+}
+
+/* ---- 不舒服 ---- */
+function painSheet(){
+  stopTimer();
+  const it = curItem();
+  const bg = document.createElement('div'); bg.className='sheet-bg'; bg.style.zIndex=80;
+  bg.innerHTML = `<div class="sheet pain"><div class="grab"></div>
+    <div class="row"><div class="dot" style="background:#FFD9C7;color:var(--warn);width:52px;height:52px">${ic('alert')}</div><h2>先停下來</h2></div>
+    <p style="font-size:15.5px;line-height:1.6;font-weight:600;margin:14px 0">疼痛、暈眩、胸悶、麻木或呼吸不順：請停止這個動作，坐下休息。<br>症狀持續或變嚴重，請就醫。</p>
+    <p class="sub" style="margin:0 0 16px">這不是「太難」，App 不會自動幫你加減量。</p>
+    <div style="display:grid;gap:10px">
+      <button class="btn dark" data-x="skip">跳過這個動作</button>
+      <button class="btn ghost" data-x="end">結束今天的訓練</button>
+      <button class="btn ghost" data-x="back">只是有點痠，繼續</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.onclick = ev=>{ const b = ev.target.closest('[data-x]'); if (!b){ if (ev.target===bg){ bg.remove(); drawPlayer(); } return; }
+    bg.remove();
+    if (b.dataset.x==='skip'){ P.done.push({id:it.id, pain:true}); nextExercise(); }
+    if (b.dataset.x==='end'){ P.done.push({id:it.id, pain:true}); closePlayer(true); }
+    if (b.dataset.x==='back') drawPlayer();
+  };
+}
+function confirmSheet(title, body, okLabel, ok){
+  const bg = document.createElement('div'); bg.className='sheet-bg'; bg.style.zIndex=80;
+  bg.innerHTML = `<div class="sheet"><div class="grab"></div><h2>${title}</h2><p class="sub" style="margin:8px 0 16px">${body}</p>
+    <div class="two"><button class="btn ghost" data-x="no">繼續練</button><button class="btn dark small" style="height:50px" data-x="ok">${okLabel}</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.onclick = ev=>{ const b = ev.target.closest('[data-x]'); if (ev.target===bg || (b&&b.dataset.x==='no')) bg.remove(); else if (b){ bg.remove(); ok(); } };
+}
+
+/* ---- 完成 ---- */
+function finish(){
+  stopTimer();
+  const el = $('#player'); const dur = Math.round((Date.now()-P.t0)/1000);
+  const n = P.done.filter(d=>!d.skipped && !d.pain).length;
+  const ov = document.createElement('div'); ov.className='ov';
+  ov.innerHTML = `<div class="done-hero"><div class="big">${ic('check','ic',3).replace('class="ic"','class="ic" style="width:52px;height:52px"')}</div>
+    <h1>完成了！</h1><p class="sub" style="font-size:16px;margin-top:8px">今天又往前一步。</p></div>
+    <div class="two" style="margin-top:26px">
+      <div class="card stat" style="text-align:center"><b class="num">${fmt(dur)}</b><span>時間</span></div>
+      <div class="card stat" style="text-align:center"><b class="num">${P.sess.type==='w'?Math.round((P.done[0]?.secs||0)/60)+' 分':n}</b><span>${P.sess.type==='w'?'快走':'個動作'}</span></div></div>
+    <div class="card" style="margin-top:12px"><div class="spread"><div><b>順手記一下體重？</b><div class="sub">可以不填</div></div><button class="btn ghost small" style="width:96px" id="fW">${ic('scale')} 記錄</button></div></div>
+    <div style="margin-top:auto"><button class="btn primary" id="fDone">回到首頁</button></div>`;
+  el.appendChild(ov);
+  $('#fDone', ov).onclick = ()=>closePlayer(true);
+  $('#fW', ov).onclick = ()=>{ closePlayer(true); openInput('weight'); };
+}
+
+/* ================= LIBRARY ================= */
+function renderLib(){
+  const ids = ['squat','deadlift','floorpress','row','deadbug','bridge','plank','press','singleleg','shortfoot','walk'];
+  app.innerHTML = `<div class="screen"><h1>動作</h1><p class="sub" style="margin:6px 0 16px">全部都是雙腳站、坐著或躺著做，沒有跳躍和單腳負重。點開看示範。</p>
+    <div class="lib">${ids.map(id=>`<button class="libc" data-detail="${id}">${thumb(id, S.ex[id]?.simple)}<b>${EX[id].name}</b><span>${EX[id].gear}</span></button>`).join('')}</div></div>`;
+  hydrate();
+  app.onclick = ev=>{ const d = ev.target.closest('[data-detail]'); if (d) openDetail(d.dataset.detail); };
+}
+
+/* ================= RECORD ================= */
+function lineChart(arr, color, unit, withAvg){
+  if (!arr.length) return `<div class="sub" style="padding:30px 0;text-align:center">還沒有資料</div>`;
+  const W=340,H=150,pl=34,pr=10,pt=14,pb=24;
+  const xs = arr.map(a=>parse(a.d).getTime()); const x0=Math.min(...xs), x1=Math.max(...xs, x0+6*864e5);
+  const vs = arr.map(a=>a.v); let y0=Math.min(...vs)-1, y1=Math.max(...vs)+1;
+  const X = t => pl + (t-x0)/(x1-x0)*(W-pl-pr), Y = v => pt + (1-(v-y0)/(y1-y0))*(H-pt-pb);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  for (let k=0;k<3;k++){ const v = y0 + (y1-y0)*k/2; s += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ECE8E0"/><text x="${pl-6}" y="${Y(v)+4}" font-size="10.5" text-anchor="end" fill="#9AA0AE">${v.toFixed(0)}</text>`; }
+  s += arr.map(a=>`<circle cx="${X(parse(a.d).getTime())}" cy="${Y(a.v)}" r="${withAvg?3:4.5}" fill="${withAvg?'#C9CED8':color}"/>`).join('');
+  if (withAvg){
+    const pts = arr.map((a,i)=>{ const t = parse(a.d); const w = arr.filter(b=> (t-parse(b.d))/864e5 < 7 && parse(b.d)<=t); return [X(t.getTime()), Y(w.reduce((s,b)=>s+b.v,0)/w.length)]; });
+    s += `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  } else if (arr.length>1){ s += `<polyline points="${arr.map(a=>X(parse(a.d).getTime())+','+Y(a.v)).join(' ')}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`; }
+  const f = d => { const x = parse(d); return (x.getMonth()+1)+'/'+x.getDate(); };
+  s += `<text x="${pl}" y="${H-6}" font-size="10.5" fill="#9AA0AE">${f(arr[0].d)}</text><text x="${W-pr}" y="${H-6}" font-size="10.5" text-anchor="end" fill="#9AA0AE">${f(arr.at(-1).d)}</text></svg>`;
+  return s;
+}
+function renderRecord(){
+  const d = today();
+  const first = new Date(d.getFullYear(), d.getMonth(), 1), dim = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+  let cal = ['一','二','三','四','五','六','日'].map(x=>`<div class="h">${x}</div>`).join('');
+  for (let i=0;i<(first.getDay()+6)%7;i++) cal += `<div class="c x"></div>`;
+  for (let i=1;i<=dim;i++){ const k = dkey(new Date(d.getFullYear(), d.getMonth(), i)); const l = S.log.filter(x=>x.date===k);
+    const cls = l.some(x=>x.type==='s') ? 's' : l.length ? 'w' : ''; cal += `<div class="c ${cls} ${k===dkey(d)?'t':''} num">${i}</div>`; }
+  const total = S.log.length, minutes = Math.round(S.log.reduce((s,l)=>s+l.dur,0)/60);
+  const ids = ['squat','deadlift','floorpress','row','deadbug','bridge','plank','press','singleleg','shortfoot'];
+  const w = S.body.weight.at(-1)?.v || 72;
+  app.innerHTML = `<div class="screen"><h1>紀錄</h1>
+    <div class="gap"></div>
+    <div class="two"><div class="card stat"><b class="num">${total}</b><span>完成次數</span></div><div class="card stat"><b class="num">${minutes}</b><span>總分鐘</span></div></div>
+    <div class="sect">腰圍（主要看這個）</div>
+    <div class="card"><div class="spread"><div class="sub">泡芙體型練肌力時，體重可能不太動，腰圍比較準。</div><button class="btn ghost small" style="width:84px;flex:none" data-act="waist">${ic('plus')} 記錄</button></div>${lineChart(S.body.waist, '#22A68C', 'cm', false)}</div>
+    <div class="sect">體重（線＝7 日平均）</div>
+    <div class="card"><div class="spread"><div class="sub">灰點是每天，線是 7 日平均。看線就好。</div><button class="btn ghost small" style="width:84px;flex:none" data-act="weight">${ic('plus')} 記錄</button></div>${lineChart(S.body.weight, '#4A7BF7', 'kg', true)}</div>
+    <div class="sect">${d.getMonth()+1} 月</div>
+    <div class="card"><div class="cal">${cal}</div>
+      <div class="row" style="margin-top:12px;font-size:12.5px;color:var(--mute);font-weight:700;gap:14px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--teal)"></i> 肌力</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--blue)"></i> 快走</span><span>漏掉不用補，也不會歸零</span></div></div>
+    <div class="sect">動作進度</div>
+    <div class="card" style="padding:8px 16px">${ids.map(id=>{ const e=EX[id], st=S.ex[id]; const amt = e.kind==='hold'?`${st.secs} 秒`:`${st.reps} 下`;
+      return `<button class="prow" style="width:100%;text-align:left" data-detail="${id}">${thumb(id, st.simple)}<div style="flex:1"><b>${e.name}</b><div class="sub num">${amt}${st.bonus?'・+1 組':''}${e.load?`・${e.load==='kb'?S.profile.kb:st.weight} kg`:''}</div></div><span class="pill" style="background:${st.simple?'#F1EEE7':'var(--tealL)'};color:${st.simple?'var(--mute)':'var(--teal)'}">${st.simple?'簡化版':'標準版'}</span></button>`; }).join('')}</div>
+    <div class="sect">飲食參考（估計值）</div>
+    <div class="card"><div class="spread"><div><b>每天蛋白質約 ${Math.round(w*1.6)} g</b><div class="sub" style="margin-top:4px;line-height:1.5">體重 × 1.6 g。例如 3 顆蛋＋1 份雞胸＋1 杯無糖豆漿＋1 盒豆腐。減脂主要靠飲食，先從無糖飲料、少炸物開始。</div></div></div></div>
+  </div>`;
+  hydrate();
+  app.onclick = ev=>{ const a = ev.target.closest('[data-act]'), dd = ev.target.closest('[data-detail]');
+    if (dd) openDetail(dd.dataset.detail); else if (a) openInput(a.dataset.act); };
+}
+
+/* ================= SETTINGS ================= */
+function renderSettings(){
+  const p = S.profile;
+  app.innerHTML = `<div class="screen"><h1>設定</h1>
+    <div class="sect">器材</div>
+    <div class="card" style="padding:4px 16px">
+      <div class="field"><div><label>壺鈴</label></div>${stepperHTML('kb',p.kb,' kg')}</div>
+      <div class="field"><div><label>啞鈴最重</label><small>單支</small></div>${stepperHTML('dbMax',p.dbMax,' kg')}</div>
+      <div class="field"><div><label>啞鈴每次調整</label><small>加重、減重的一級</small></div>${stepperHTML('dbStep',p.dbStep,' kg')}</div>
+    </div>
+    <div class="sect">課表</div>
+    <div class="card"><div style="font-weight:700;margin-bottom:10px">每週肌力天數</div>${segHTML('days',[[2,'2 天'],[3,'3 天'],[4,'4 天']],p.days)}
+      <p class="sub" style="margin:10px 2px 0" class="num">目前第 ${weekNo()} 週。第 1 週每個動作 1 組，第 2 週起 2 組。</p></div>
+    <div class="sect">身體狀況</div>
+    <div class="card"><div style="font-weight:700;margin-bottom:10px">疼痛、受傷或醫療限制</div>${segHTML('pain',[['no','沒有'],['unsure','不確定'],['yes','有']],p.pain)}</div>
+    <div class="gap"></div>
+    <div class="card" style="padding:4px 16px">
+      ${toggleRow('flat','扁平足','深蹲提醒膝蓋對準腳尖',p.flat)}
+      ${toggleRow('leg','長短腳','只用雙腳站或躺著的動作',p.leg)}
+      ${toggleRow('balance','單腳站不穩','不排單腳、跳躍動作',p.balance)}
+    </div>
+    <div class="sect">說明</div>
+    <div class="card"><p style="margin:0;font-size:14px;line-height:1.7">本 App 提供一般運動與健康資訊，不提供醫療診斷或治療。運動前請依自身狀況選擇強度；若出現疼痛、暈眩、胸悶、呼吸異常，請停止並尋求專業協助。有既有疾病、受傷或不確定是否適合運動者，開始前請諮詢醫療專業人員。</p>
+      <p class="sub" style="margin:12px 0 0">App 裡的動作是一般肌力與平衡練習，不能矯正扁平足或長短腳。要不要做鞋墊，請問復健科或骨科。</p></div>
+    <div class="gap"></div>
+    <button class="btn ghost" id="reset">清除所有資料，重新開始</button>
+    <p class="sub" style="text-align:center;margin-top:14px">HomeFit 原型 v0.1・資料只存在這支手機的瀏覽器</p>
+  </div>`;
+  bindSteppers(app); bindToggles(app);
+  bindSegs(app, (k,v)=>{ S.profile[k] = k==='days' ? +v : v; save(); });
+  $('#reset').onclick = ()=> confirmSheet('清除所有資料？', '紀錄、體重、腰圍和動作進度都會刪掉。', '清除', ()=>{ localStorage.removeItem(KEY); S = defaults(); route(); });
+  app.onclick = null;
+}
+
+/* ================= ROUTER ================= */
+let tab = 'today';
+function go(t){ tab = t; route(); }
+function route(){
+  window.scrollTo(0,0);
+  $('.tabs') && $('.tabs').remove();
+  if (!S.onboarded){ renderOnboard(); return; }
+  ({today:renderToday, lib:renderLib, rec:renderRecord, set:renderSettings})[tab]();
+  const bar = document.createElement('nav'); bar.className='tabs';
+  bar.innerHTML = [['today','home','今天'],['lib','body','動作'],['rec','chart','紀錄'],['set','gear','設定']]
+    .map(([k,i,l])=>`<button class="${tab===k?'on':''}" data-tab="${k}">${ic(i)}${l}</button>`).join('');
+  bar.onclick = ev=>{ const b = ev.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
+  document.body.appendChild(bar);
+}
+route();
+window.__HF = { get S(){return S;}, go, startPlayer, buildSession };
+})();
+</script>
+</body>
+</html>
