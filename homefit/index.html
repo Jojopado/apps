@@ -16,7 +16,7 @@
   --safeT:env(safe-area-inset-top,0px); --safeB:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:#E9E6DF;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;background:#E9E6DF;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
 input{font:inherit}
 .num{font-variant-numeric:tabular-nums}
@@ -213,8 +213,10 @@ function defaults(){
     ex, log:[], body:{ weight:[{d:dkey(today()), v:72}], waist:[] }, rest:{} };
 }
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch(e){ S = defaults(); }
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const NATIVE = !!(window.__HF_NATIVE && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.hf);
+const native = msg => { try { NATIVE && window.webkit.messageHandlers.hf.postMessage(msg); } catch(e){} };
+try { S = (NATIVE && window.__HF_SAVED) || JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch(e){ S = defaults(); }
+const save = () => { const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); } catch(e){} native({type:'save', data:j}); };
 
 /* ---------------- plan ---------------- */
 const SCHED = { 2:{1:'s',2:'w',4:'s',6:'w'}, 3:{1:'s',2:'w',3:'s',5:'s',6:'w'}, 4:{1:'s',2:'s',3:'w',4:'s',5:'s',6:'w'} };
@@ -257,7 +259,7 @@ function amountText(it){
 
 /* ---------------- toast ---------------- */
 let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.toggle('top', !!document.getElementById('player')); t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),1800); }
-const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+const buzz = p => { if (NATIVE){ native({type:'haptic', style: Array.isArray(p) ? 'success' : (p>=40 ? 'medium' : 'light')}); return; } try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
 
 /* ---------------- thumbs ---------------- */
 function thumb(id, simple, cls='thumb', still){
@@ -469,6 +471,7 @@ function openDetail(id, inPlayer){
 let P = null, wakeLock = null;
 function startPlayer(sess){
   P = { sess, i:0, set:1, side:0, phase:'work', t0: Date.now(), done:[], timer:null, remain:0, running:false };
+  native({type:'awake', on:true});
   try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w=>wakeLock=w).catch(()=>{}); } catch(e){}
   const el = document.createElement('div'); el.className='player'; el.id='player';
   document.body.appendChild(el);
@@ -482,6 +485,7 @@ function closePlayer(save_){
     S.log.push({ date:dkey(today()), type:P.sess.type, variant:P.sess.variant, short:P.sess.short, dur: Math.round((Date.now()-P.t0)/1000), items:P.done });
     save();
   }
+  native({type:'awake', on:false});
   try{ wakeLock && wakeLock.release(); }catch(e){}
   $('#player') && $('#player').remove(); P = null; route();
 }
@@ -776,11 +780,11 @@ function renderSettings(){
       <p class="sub" style="margin:12px 0 0">App 裡的動作是一般肌力與平衡練習，不能矯正扁平足或長短腳。要不要做鞋墊，請問復健科或骨科。</p></div>
     <div class="gap"></div>
     <button class="btn ghost" id="reset">清除所有資料，重新開始</button>
-    <p class="sub" style="text-align:center;margin-top:14px">HomeFit 原型 v0.1・資料只存在這支手機的瀏覽器</p>
+    <p class="sub" style="text-align:center;margin-top:14px">HomeFit v0.1・${NATIVE?'資料存在這支手機裡':'資料只存在這支手機的瀏覽器'}</p>
   </div>`;
   bindSteppers(app); bindToggles(app);
   bindSegs(app, (k,v)=>{ S.profile[k] = k==='days' ? +v : v; save(); });
-  $('#reset').onclick = ()=> confirmSheet('清除所有資料？', '紀錄、體重、腰圍和動作進度都會刪掉。', '清除', ()=>{ localStorage.removeItem(KEY); S = defaults(); route(); });
+  $('#reset').onclick = ()=> confirmSheet('清除所有資料？', '紀錄、體重、腰圍和動作進度都會刪掉。', '清除', ()=>{ localStorage.removeItem(KEY); S = defaults(); save(); route(); });
   app.onclick = null;
 }
 
