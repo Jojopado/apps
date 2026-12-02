@@ -253,61 +253,136 @@ $("engineBar").onsubmit = async e => {
   catch (err) { toast("連不到電腦上的加歌程式，確認 start.bat 有開著"); engineProbe(); }
 };
 
-/* ====================================================== networking (PeerJS star: host relays) */
-let myId = null, roomState = null, clockOff = 0, bestRtt = 1e9;
-const hostNow = () => Date.now() + clockOff;
+/* ====================================================== networking (Firebase relay; host tab is authoritative)
+   rooms/<code>/host            uid of the host
+   rooms/<code>/members/<uid>   guest presence
+   rooms/<code>/up/<uid>/<push>   guest -> host messages   {j: json}
+   rooms/<code>/down/<uid>/<push> host -> guest messages
+   rooms/<code>/av/<id>         avatars (kept out of the frequent state messages)
+   rooms/<code>/files/<song>/<file>/<i>  song chunks (base64), removed with the room */
+const FB_CFG = {
+  apiKey: "AIzaSyBGhwMs-NMeQbL9chlFGqbk2dhgZG5paNc",
+  authDomain: "karaoke-stage-e93e9.firebaseapp.com",
+  databaseURL: "https://karaoke-stage-e93e9-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "karaoke-stage-e93e9",
+  appId: "1:874450669120:web:1957d41abd98121e5d59a5",
+};
+let FB = null, fbLoading = null;
+function fb() {
+  if (FB) return Promise.resolve(FB);
+  if (fbLoading) return fbLoading;
+  fbLoading = (async () => {
+    const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+    const [A, U, D] = await Promise.all(["firebase-app.js", "firebase-auth.js", "firebase-database.js"].map(f => import(base + f)));
+    const app = A.initializeApp(FB_CFG);
+    const cred = await U.signInAnonymously(U.getAuth(app));
+    const db = D.getDatabase(app);
+    const F = { ...D, db, uid: cred.user.uid, off: 0, r: p => D.ref(db, p) };
+    await new Promise(res => D.onValue(F.r(".info/serverTimeOffset"), s => { F.off = s.val() || 0; res(); }));
+    FB = F;
+    return F;
+  })().catch(e => { fbLoading = null; throw new Error("連不上連線伺服器，檢查一下網路再試"); });
+  return fbLoading;
+}
+const enc = s => String(s).replace(/[.#$\[\]\/]/g, "_");
+function b64(blob) {
+  return new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.slice(fr.result.indexOf(",") + 1)); fr.readAsDataURL(blob); });
+}
+async function unb64(s) { return (await fetch("data:application/octet-stream;base64," + s)).arrayBuffer(); }
+function waitVal(path) {
+  return new Promise(res => {
+    let un = null, done = false;
+    un = FB.onValue(FB.r(path), s => { if (done || !s.exists()) return; done = true; res(s.val()); setTimeout(() => un && un(), 0); });
+  });
+}
+// consume a mailbox: each message is handled once and deleted
+function mailbox(path, onMsg) {
+  return FB.onChildAdded(FB.r(path), s => {
+    const v = s.val(); FB.remove(s.ref).catch(() => {});
+    let m; try { m = JSON.parse(v.j); } catch (e) { return; }
+    onMsg(m);
+  });
+}
+function makeConn(path, peer) {
+  return { peer, open: true, send(o) { if (this.open) FB.push(FB.r(path), { j: JSON.stringify(o) }).catch(() => {}); }, close() { this.open = false; } };
+}
+
+let myId = null, roomState = null, clockOff = 0;
+const hostNow = () => Date.now() + clockOff;    // server time (same for everyone)
 const others = new Map();   // id -> {name, color, avatar, img, trail:[{t,p,ok}], acc}
 const imgCache = new Map();
 function imgFor(src) {
   if (!imgCache.has(src)) { const i = new Image(); i.src = src; imgCache.set(src, i); }
   return imgCache.get(src);
 }
+let avMap = {};
+function withAvatars(st) {
+  const f = p => ({ ...p, avatar: p.avatar || avMap[p.id] || "" });
+  return { ...st, players: (st.players || []).map(f), results: (st.results || []).map(f), requests: st.requests || [] };
+}
 
 const Net = {
-  peer: null, isHost: false, code: null, conn: null,    // guest: conn to host
-  room: null,                                            // host: authoritative room
+  isHost: false, code: null, conn: null,    // guest: conn to host
+  room: null,                               // host: authoritative room
+  _unsubs: [], _conns: new Map(), _avSent: new Map(), _ups: new Map(),
   hello() { return { type: "hello", name: profile.name || "玩家", avatar: profile.avatar, color: profile.color }; },
+  _base() { return `rooms/${this.code}`; },
+  _watchConnected(onBack) {
+    let first = true;
+    this._unsubs.push(FB.onValue(FB.r(".info/connected"), s => {
+      if (!s.val()) { if (!first) $("netStatus").textContent = "網路斷了，重新連線中…"; return; }
+      if (first) { first = false; return; }
+      $("netStatus").textContent = "已重新連上";
+      onBack();
+    }));
+  },
 
   /* ---------- host ---------- */
   async host() {
     this.leave();
+    const F = await fb();
     this.isHost = true;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 8 && !this.code; attempt++) {
       const code = String(Math.floor(100000 + Math.random() * 900000));
-      try { await this._openPeer(PEER_PREFIX + code); this.code = code; break; }
-      catch (e) { if (e.type !== "unavailable-id") throw e; }
+      const snap = await F.get(F.r(`rooms/${code}/host`)).catch(() => null);
+      if (!snap || snap.exists()) continue;
+      try { await F.set(F.r(`rooms/${code}/host`), F.uid); this.code = code; }
+      catch (e) { console.warn(e); }
     }
     if (!this.code) throw new Error("開房失敗，請再試一次");
-    myId = "host"; clockOff = 0;
+    myId = "host"; clockOff = F.off;
     this.room = { players: new Map(), song: null, phase: "lobby", startAt: 0, requests: [], results: [], reqId: 0 };
     this.room.players.set("host", { id: "host", host: true, ...this._me(), ready: null, dl: null, acc: null, result: null });
-    this.peer.on("connection", conn => this._onGuest(conn));
-    this.peer.on("disconnected", () => { $("netStatus").textContent = "連線不穩，重新連線中…"; this.peer.reconnect(); });
+    const code = this.code, base = this._base();
+    F.onDisconnect(F.r(base)).remove();
+    this._unsubs.push(F.onChildAdded(F.r(`${base}/members`), s => this._onGuest(s.key)));
+    this._unsubs.push(F.onChildRemoved(F.r(`${base}/members`), s => this._onGuestGone(s.key)));
+    this._watchConnected(async () => {           // came back after a drop: the room may have been cleaned up
+      if (this.code !== code) return;
+      await F.set(F.r(`${base}/host`), F.uid).catch(() => {});
+      F.onDisconnect(F.r(base)).remove();
+      this._avSent.clear(); this._ups.clear();
+      this._broadcastState();
+    });
     this._broadcastState();
   },
   _me() { return { name: profile.name || "玩家", avatar: profile.avatar, color: profile.color }; },
-  _openPeer(id) {
-    return new Promise((res, rej) => {
-      const p = id ? new Peer(id, { debug: 1 }) : new Peer({ debug: 1 });
-      const fail = e => { p.destroy(); rej(e); };
-      p.once("open", () => { p.off("error", fail); this.peer = p; p.on("error", e => this._onPeerError(e)); res(p); });
-      p.once("error", fail);
-    });
+  _onGuest(gid) {
+    if (this._conns.has(gid)) return;
+    const base = this._base();
+    const conn = makeConn(`${base}/down/${gid}`, gid);
+    const un = mailbox(`${base}/up/${gid}`, m => this._hostHandle(conn, m));
+    this._conns.set(gid, { conn, un });
   },
-  _onPeerError(e) {
-    console.warn("peer error", e.type, e);
-    if (e.type === "peer-unavailable") { toast("找不到這個房間，代碼對嗎？"); this.leave(); show("lib"); }
-    else if (e.type === "network" || e.type === "server-error") $("netStatus").textContent = "連線伺服器有問題，稍後再試";
-  },
-  _onGuest(conn) {
-    const R = this.room;
-    conn.on("data", m => this._hostHandle(conn, m));
-    conn.on("close", () => {
-      R.players.delete(conn.peer);
-      if (R.phase === "playing") this._maybeFinalize();
-      this._broadcastState();
-    });
-    conn.on("error", () => {});
+  _onGuestGone(gid) {
+    const c = this._conns.get(gid); if (!c) return;
+    c.conn.close(); c.un(); this._conns.delete(gid);
+    FB.remove(FB.r(`${this._base()}/down/${gid}`)).catch(() => {});
+    FB.remove(FB.r(`${this._base()}/up/${gid}`)).catch(() => {});
+    const R = this.room; if (!R) return;
+    R.players.delete(gid);
+    if (R.phase === "playing") this._maybeFinalize();
+    this._broadcastState();
   },
   _send(conn, obj) { try { if (conn && conn.open) conn.send(obj); } catch (e) {} },
   _guests() { return [...this.room.players.values()].filter(p => p.conn); },
@@ -324,19 +399,25 @@ const Net = {
     };
   },
   _broadcastState() {
+    if (!this.room) return;
     const st = this._publicState();
-    this._broadcast(st);
     onState(st);
+    // avatars go to their own node once; state messages stay small
+    for (const p of st.players) if (this._avSent.get(p.id) !== p.avatar) {
+      this._avSent.set(p.id, p.avatar);
+      FB.set(FB.r(`${this._base()}/av/${enc(p.id)}`), p.avatar || "").catch(() => {});
+    }
+    const strip = p => { const q = { ...p }; delete q.avatar; return q; };
+    this._broadcast({ ...st, players: st.players.map(strip), results: st.results.map(strip) });
   },
   _freeColor(want) {
     const used = new Set([...this.room.players.values()].map(p => p.color));
     return want && !used.has(want) ? want : COLORS.find(c => !used.has(c)) || COLORS[0];
   },
   _hostHandle(conn, m) {
-    const R = this.room;
+    const R = this.room; if (!R) return;
     let p = R.players.get(conn.peer);
     switch (m.type) {
-      case "ping": this._send(conn, { type: "pong", c: m.c, s: Date.now() }); break;
       case "peek": {
         const h = R.players.get("host");
         this._send(conn, { type: "preview", name: h.name, avatar: h.avatar, color: h.color,
@@ -344,10 +425,11 @@ const Net = {
         break;
       }
       case "hello": {
-        if (!p && R.players.size >= MAX_PLAYERS) { this._send(conn, { type: "full" }); setTimeout(() => conn.close(), 500); return; }
+        if (!p && R.players.size >= MAX_PLAYERS) { this._send(conn, { type: "full" }); return; }
         const av = String(m.avatar || "");
         const info = { name: String(m.name || "玩家").slice(0, 16), avatar: av.startsWith("data:image/") && av.length < 200000 ? av : "" };
         if (!p) { p = { id: conn.peer, conn, host: false, ready: null, dl: null, acc: null, result: null, color: this._freeColor(m.color) }; R.players.set(conn.peer, p); }
+        p.conn = conn;
         Object.assign(p, info);
         this._send(conn, { type: "welcome", id: conn.peer });
         this._broadcastState();
@@ -375,25 +457,32 @@ const Net = {
     }
   },
   _stT: 0,
-  _throttledState() { if (this._stT) return; this._stT = setTimeout(() => { this._stT = 0; this._broadcastState(); }, 400); },
+  _throttledState() { if (this._stT) return; this._stT = setTimeout(() => { this._stT = 0; this._broadcastState(); }, 600); },
+  CH: 192 * 1024,
   async _sendSong(p, id) {
     const meta = await DB.get("meta", id);
     if (!meta) return;
-    const total = Object.values(meta.files).reduce((a, b) => a + b, 0);
-    this._send(p.conn, { type: "fmeta", meta, total });
-    const CH = 192 * 1024;
-    for (const name of Object.keys(meta.files)) {
-      const blob = await getFile(id, name);
-      if (!blob) continue;
-      this._send(p.conn, { type: "fbegin", id, name, size: blob.size });
-      for (let off = 0; off < blob.size; off += CH) {
-        if (!p.conn.open) return;
-        const dc = p.conn.dataChannel;
-        while (dc && dc.bufferedAmount > 2 * 1024 * 1024) await new Promise(r => setTimeout(r, 30));
-        const buf = await blob.slice(off, off + CH).arrayBuffer();
-        this._send(p.conn, { type: "fchunk", id, name, data: buf });
+    const order = ["chart.json", "inst.m4a", "vocals.m4a", meta.video].filter(n => n && meta.files[n]);
+    const blobs = {};
+    for (const n of order) blobs[n] = await getFile(id, n);
+    const have = order.filter(n => blobs[n]);
+    const essential = have.filter(n => n !== meta.video);
+    const essTotal = essential.reduce((a, n) => a + blobs[n].size, 0);
+    const fl = Object.fromEntries(have.map(n => [n, { size: blobs[n].size, n: Math.ceil(blobs[n].size / this.CH) }]));
+    this._send(p.conn, { type: "fmeta", meta, essential, essTotal, order: have, fl });
+    // upload once per room; every guest downloads the same copy
+    if (!this._ups.has(id)) this._ups.set(id, this._upload(id, have, blobs));
+  },
+  async _upload(id, order, blobs) {
+    const base = `${this._base()}/files/${enc(id)}`;
+    for (const name of order) {
+      const b = blobs[name], n = Math.ceil(b.size / this.CH);
+      const jobs = [];
+      for (let i = 0; i < n; i++) {
+        jobs.push(b64(b.slice(i * this.CH, (i + 1) * this.CH)).then(s => FB.set(FB.r(`${base}/${enc(name)}/${i}`), s)));
+        if (jobs.length >= 4) await Promise.all(jobs.splice(0));
       }
-      this._send(p.conn, { type: "fend", id, name });
+      await Promise.all(jobs);
     }
   },
   _maybeFinalize() {
@@ -423,7 +512,8 @@ const Net = {
     const R = this.room;
     if (!R.song) return;
     for (const p of R.players.values()) { p.result = null; p.acc = null; }
-    R.phase = "playing"; R.startAt = Date.now() + 5000; R.results = [];
+    clockOff = FB.off;
+    R.phase = "playing"; R.startAt = hostNow() + 5000; R.results = [];
     const key = R.startAt, dur = (R.song.duration || 300) * 1000;
     setTimeout(() => { if (R.phase === "playing" && R.startAt === key) { this._finalize(); this._broadcastState(); } }, 5000 + dur + 25000);
     this._broadcastState();
@@ -434,65 +524,104 @@ const Net = {
   /* ---------- guest ---------- */
   async join(code, enter = true) {
     this.leave();
+    const F = await fb();
     this.isHost = false; this.code = code;
-    await this._openPeer(null);
-    const conn = this.peer.connect(PEER_PREFIX + code, { reliable: true, serialization: "binary" });
-    this.conn = conn;
-    await new Promise((res, rej) => {
-      const t = setTimeout(() => rej(new Error("連不到房間（代碼錯誤，或房主已關閉）")), 15000);
-      conn.on("open", () => { clearTimeout(t); res(); });
-      conn.on("error", e => { clearTimeout(t); rej(e); });
-    });
-    conn.on("data", m => this._guestHandle(m));
-    conn.on("close", () => {
-      if (this.conn === conn) { toast("房主離開了，房間已關閉"); this.leave(); stopPlay(); document.body.classList.remove("online"); show("lib"); loadSongs(); }
-    });
-    if (enter) this.enter(); else this._send(conn, { type: "peek" });
+    const base = this._base();
+    const h = await F.get(F.r(`${base}/host`)).catch(() => null);
+    if (!h || !h.exists()) { this.code = null; throw new Error("找不到這個房間：代碼打錯，或房主已經把網頁關掉了"); }
+    myId = F.uid; clockOff = F.off;
+    const register = async () => {
+      await F.set(F.r(`${base}/members/${F.uid}`), true);
+      for (const p of ["members", "up", "down"]) F.onDisconnect(F.r(`${base}/${p}/${F.uid}`)).remove();
+    };
+    await register();
+    this.conn = makeConn(`${base}/up/${F.uid}`, "host");
+    this._unsubs.push(mailbox(`${base}/down/${F.uid}`, m => this._guestHandle(m)));
+    this._unsubs.push(F.onValue(F.r(`${base}/av`), s => {
+      avMap = s.val() || {};
+      for (const [id, a] of Object.entries(avMap)) { const o = others.get(id); if (o && a) { o.avatar = a; o.img = imgFor(a); } }
+      if (roomState) { roomState = withAvatars(roomState); renderRoom(); }
+    }));
+    let goneT = 0;
+    this._unsubs.push(F.onValue(F.r(`${base}/host`), s => {
+      clearTimeout(goneT);
+      if (s.exists()) return;
+      goneT = setTimeout(() => {      // grace period: the host may just be reconnecting
+        if (this.code !== code || this.isHost) return;
+        toast("房主離開了，房間已關閉"); this.leave(); stopPlay(); document.body.classList.remove("online"); show("lib"); loadSongs();
+      }, 12000);
+    }));
+    this._watchConnected(async () => { if (this.code === code) { await register().catch(() => {}); if (this._entered) this._send(this.conn, this.hello()); } });
+    if (enter) this.enter(); else this._send(this.conn, { type: "peek" });
   },
-  enter() {
-    const conn = this.conn;
-    this._send(conn, this.hello());
-    let n = 0;
-    const ping = () => { if (conn.open && n++ < 10) { this._send(conn, { type: "ping", c: Date.now() }); setTimeout(ping, 300); } };
-    ping();
-    this._pingTimer = setInterval(() => this._send(conn, { type: "ping", c: Date.now() }), 8000);
-  },
+  _entered: false,
+  enter() { this._entered = true; clockOff = FB.off; this._send(this.conn, this.hello()); },
   _rx: null,
   async _guestHandle(m) {
     switch (m.type) {
-      case "pong": {
-        const rtt = Date.now() - m.c;
-        if (rtt < bestRtt) { bestRtt = rtt; clockOff = m.s - (m.c + rtt / 2); }
-        break;
-      }
       case "welcome": myId = m.id; break;
       case "preview": onPreview(m); break;
       case "full": toast("房間滿了（最多 6 人）"); this.leave(); show("lib"); break;
-      case "state": onState(m); this._checkSong(m); break;
+      case "state": clockOff = FB.off; { const st = withAvatars(m); onState(st); this._checkSong(st); } break;
       case "pitch": onPitch(m); break;
-      case "fmeta": this._rx = { meta: m.meta, total: m.total, got: 0, files: {}, cur: null, lastPct: -1 }; break;
-      case "fbegin": if (this._rx) this._rx.cur = { name: m.name, parts: [] }; break;
-      case "fchunk": {
-        const rx = this._rx; if (!rx || !rx.cur) return;
-        rx.cur.parts.push(m.data); rx.got += m.data.byteLength;
-        const pct = Math.floor(100 * rx.got / rx.total);
-        if (pct !== rx.lastPct && pct % 5 === 0) { rx.lastPct = pct; this._send(this.conn, { type: "dl", pct }); $("nsReady").textContent = `下載歌曲中 ${pct}%`; }
-        break;
+      case "fmeta": this._download(m); break;
+    }
+  },
+  async _download(m) {
+    const tok = this._dlTok = {};
+    const id = m.meta.id, base = `${this._base()}/files/${enc(id)}`;
+    await this._fileData(JSON.stringify({ type: "fmeta", meta: m.meta, essential: m.essential, essTotal: m.essTotal }));
+    for (const name of m.order) {
+      const f = m.fl[name];
+      await this._fileData(JSON.stringify({ type: "fbegin", id, name, size: f.size }));
+      const ahead = [];
+      for (let i = 0; i < Math.min(f.n, 4); i++) ahead.push(waitVal(`${base}/${enc(name)}/${i}`));
+      for (let i = 0; i < f.n; i++) {
+        const s = await ahead.shift();
+        if (i + 4 < f.n) ahead.push(waitVal(`${base}/${enc(name)}/${i + 4}`));
+        if (this._dlTok !== tok) return;
+        await this._fileData(await unb64(s));
       }
-      case "fend": {
-        const rx = this._rx; if (!rx || !rx.cur) return;
-        rx.files[rx.cur.name] = new Blob(rx.cur.parts, { type: MIME[rx.cur.name] || "" });
-        rx.cur = null;
-        if (Object.keys(rx.files).length === Object.keys(rx.meta.files).length) {
-          const meta = { ...rx.meta, imported: Date.now() };
-          delete meta.files;
-          await saveSong(meta, rx.files);
-          this._rx = null; this._asking = null;
-          this._send(this.conn, { type: "ready", id: meta.id });
-          loadSongs();
-        }
-        break;
-      }
+    }
+  },
+  async _fileData(d) {
+    if (typeof d === "string") {
+      const m = JSON.parse(d);
+      if (m.type === "fmeta") this._rx = { meta: m.meta, essential: m.essential, essTotal: m.essTotal, got: 0, files: {}, cur: null, lastPct: -1, saved: false };
+      else if (m.type === "fbegin" && this._rx) this._rx.cur = { name: m.name, size: m.size, parts: [], got: 0 };
+      return;
+    }
+    const rx = this._rx; if (!rx || !rx.cur) return;
+    const buf = d;
+    rx.cur.parts.push(buf); rx.cur.got += buf.byteLength;
+    if (rx.essential.includes(rx.cur.name)) {
+      rx.got += buf.byteLength;
+      const pct = Math.min(100, Math.floor(100 * rx.got / rx.essTotal));
+      if (pct !== rx.lastPct && pct % 5 === 0) { rx.lastPct = pct; this._send(this.conn, { type: "dl", pct }); $("nsReady").textContent = `下載歌曲中 ${pct}%`; }
+    }
+    if (rx.cur.got < rx.cur.size) return;
+    const name = rx.cur.name;
+    rx.files[name] = new Blob(rx.cur.parts, { type: MIME[name] || "" });
+    rx.cur = null;
+    const id = rx.meta.id;
+    if (!rx.saved && rx.essential.every(n => rx.files[n])) {
+      // enough to sing: save now, MV keeps coming in the background
+      rx.saved = true;
+      const meta = { ...rx.meta, imported: Date.now() };
+      delete meta.files;
+      const ess = Object.fromEntries(rx.essential.map(n => [n, rx.files[n]]));
+      await saveSong(meta, ess);
+      this._asking = null;
+      this._send(this.conn, { type: "ready", id });
+      loadSongs();
+    }
+    if (name === rx.meta.video && rx.saved) {
+      await DB.put("files", `${id}/${name}`, rx.files[name]);
+      const meta = await DB.get("meta", id);
+      meta.files[name] = rx.files[name].size; meta.video = name;
+      await DB.put("meta", id, meta);
+      this._rx = null;
+      if (song && song.id === id && $("stage").classList.contains("on")) { await mvLoad(meta); if (playing) mvPlay(0); }
     }
   },
   _asking: null,
@@ -520,14 +649,20 @@ const Net = {
   request(q) { this._send(this.conn, { type: "request", q }); },
   updateProfile() {
     if (this.isHost && this.room) { Object.assign(this.room.players.get("host"), this._me()); this._broadcastState(); }
-    else if (this.conn) this._send(this.conn, this.hello());
+    else if (this.conn && this._entered) this._send(this.conn, this.hello());
   },
   leave() {
-    clearInterval(this._pingTimer);
+    for (const u of this._unsubs) { try { u(); } catch (e) {} }
+    for (const c of this._conns.values()) { try { c.un(); } catch (e) {} }
+    if (FB && this.code) {
+      const base = this._base();
+      if (this.isHost) { FB.remove(FB.r(base)).catch(() => {}); FB.onDisconnect(FB.r(base)).cancel(); }
+      else for (const p of ["members", "up", "down"]) { FB.remove(FB.r(`${base}/${p}/${FB.uid}`)).catch(() => {}); FB.onDisconnect(FB.r(`${base}/${p}/${FB.uid}`)).cancel(); }
+    }
     try { this.conn && this.conn.close(); } catch (e) {}
-    try { this.peer && this.peer.destroy(); } catch (e) {}
-    this.peer = this.conn = this.room = null; this.code = null; this._asking = null; this._rx = null;
-    myId = null; roomState = null; clockOff = 0; bestRtt = 1e9; roundKey = 0;
+    this._unsubs = []; this._conns = new Map(); this._avSent = new Map(); this._ups = new Map();
+    this.conn = this.room = null; this.code = null; this._asking = null; this._rx = null; this._dlTok = null; this._entered = false;
+    myId = null; roomState = null; clockOff = 0; avMap = {}; roundKey = 0;
     others.clear();
   },
 };
@@ -618,7 +753,10 @@ async function showJoinScreen(code) {
   $("joinScr").style.setProperty("--pc", profile.color);
   $("jGo").disabled = true;
   try { await Net.join(code, false); }
-  catch (e) { $("jHostName").textContent = "找不到這個房間"; $("jSong").textContent = "房主可能已經關掉了，請他再傳一次連結"; return; }
+  catch (e) {
+    $("jHostName").textContent = "找不到這個房間";
+    $("jSong").textContent = /伺服器/.test(e.message || "") ? e.message : "代碼不對，或房主已經把網頁關掉了。請他再傳一次連結";
+  }
 }
 function onPreview(m) {
   if (!$("joinScr").classList.contains("on")) return;
@@ -883,7 +1021,18 @@ function mvPlay(delay) {
 }
 function mvPause() { try { mvEl.pause(); } catch (e) {} }
 let lastMvSync = 0;
+let lastMvCheck = 0, mvChecking = false;
+async function mvRecheck() {
+  // MV may arrive in the background after the song started: pick it up when it lands
+  if (mvChecking || !song || performance.now() - lastMvCheck < 2000) return;
+  lastMvCheck = performance.now(); mvChecking = true;
+  try {
+    const meta = await DB.get("meta", song.id);
+    if (meta && meta.video && mvBlocked) { await mvLoad(meta); if (playing) mvPlay(0); }
+  } finally { mvChecking = false; }
+}
 function mvSync(now) {
+  if (mvBlocked && playing) mvRecheck();
   if (mvBlocked || !playing || now < 0 || performance.now() - lastMvSync < 500) return;
   lastMvSync = performance.now();
   if (mvEl.paused && mvEl.readyState >= 2) mvEl.play().catch(() => {});
@@ -1208,8 +1357,10 @@ $("podBack").onclick = () => show("room");
   const jc = (Q.get("join") || "").replace(/\D/g, "").slice(0, 6);
   if (jc.length === 6) showJoinScreen(jc);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  engineProbe();
-  setInterval(() => { if ($("lib").classList.contains("on")) engineProbe(); }, 8000);
+  if (!Q.get("noengine")) {
+    engineProbe();
+    setInterval(() => { if ($("lib").classList.contains("on")) engineProbe(); }, 8000);
+  }
   if (TEST && Q.get("id") && !Q.get("join") && !Q.get("hosttest")) {
     const s = songs.find(x => x.id === Q.get("id")) || songs[0];
     if (s) startSolo(s);
