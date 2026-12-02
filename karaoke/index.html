@@ -48,6 +48,18 @@
   <p id="empty" class="empty">還沒有歌。在電腦上用 start.bat 加歌，再按「匯入歌曲」選 <code>KaraokeStage\songs</code> 資料夾。<br>只想加入朋友的房間的話，不用匯入，直接輸入代碼就好。</p>
 </section>
 
+<!-- ============ JOIN (invite link landing) ============ -->
+<section id="joinScr" class="screen center">
+  <div class="jcard">
+    <div class="jhost"><img id="jHostAv" alt=""><div><small>邀請你一起唱歌</small><b id="jHostName">連線中…</b></div></div>
+    <div class="jsong" id="jSong"></div>
+    <label class="avpick jav" title="換頭貼（可略過）"><img id="jAv" alt=""><span>換頭貼</span><input type="file" id="jFile" accept="image/*" hidden></label>
+    <input id="jName" maxlength="16" placeholder="你的名字" autocomplete="off">
+    <button id="jGo" disabled>進房間</button>
+    <small class="jhint">會跳出麥克風權限，按「允許」・建議戴耳機</small>
+  </div>
+</section>
+
 <!-- ============ ROOM ============ -->
 <section id="room" class="screen">
   <div class="roomwrap">
@@ -61,7 +73,7 @@
       </div>
       <div class="codebox" id="codeBox">
         <small>房間代碼</small><b id="roomCode">------</b>
-        <button id="copyLink" class="host-only">複製邀請連結</button>
+        <button id="copyLink" class="host-only linkbig">複製邀請連結</button>
         <span id="netStatus"></span>
       </div>
       <div class="nowsong" id="nowSong">

@@ -100,19 +100,19 @@ function openProfile() {
   setTimeout(() => $("pfName").focus(), 50);
   return new Promise(r => profileDone = r);
 }
-$("pfFile").onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
+function readAvatar(f, done) {
+  if (!f) return;
   const img = new Image();
   img.onload = () => {
     const c = document.createElement("canvas"); c.width = c.height = 160;
     const s = Math.min(img.width, img.height);
     c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 160, 160);
-    profile.avatar = c.toDataURL("image/jpeg", 0.85);
-    $("pfAv").src = profile.avatar;
     URL.revokeObjectURL(img.src);
+    done(c.toDataURL("image/jpeg", 0.85));
   };
   img.src = URL.createObjectURL(f);
-};
+}
+$("pfFile").onchange = e => readAvatar(e.target.files[0], d => { profile.avatar = d; $("pfAv").src = d; });
 $("profForm").onsubmit = e => {
   e.preventDefault();
   profile.name = $("pfName").value.trim() || "玩家";
@@ -269,6 +269,12 @@ const Net = {
     let p = R.players.get(conn.peer);
     switch (m.type) {
       case "ping": this._send(conn, { type: "pong", c: m.c, s: Date.now() }); break;
+      case "peek": {
+        const h = R.players.get("host");
+        this._send(conn, { type: "preview", name: h.name, avatar: h.avatar, color: h.color,
+          song: R.song ? R.song.title : null, count: R.players.size, full: R.players.size >= MAX_PLAYERS });
+        break;
+      }
       case "hello": {
         if (!p && R.players.size >= MAX_PLAYERS) { this._send(conn, { type: "full" }); setTimeout(() => conn.close(), 500); return; }
         const av = String(m.avatar || "");
@@ -358,7 +364,7 @@ const Net = {
   answerRequest(id) { const R = this.room; R.requests = R.requests.filter(r => r.id !== id); this._broadcastState(); },
 
   /* ---------- guest ---------- */
-  async join(code) {
+  async join(code, enter = true) {
     this.leave();
     this.isHost = false; this.code = code;
     await this._openPeer(null);
@@ -373,6 +379,10 @@ const Net = {
     conn.on("close", () => {
       if (this.conn === conn) { toast("房主離開了，房間已關閉"); this.leave(); stopPlay(); document.body.classList.remove("online"); show("lib"); loadSongs(); }
     });
+    if (enter) this.enter(); else this._send(conn, { type: "peek" });
+  },
+  enter() {
+    const conn = this.conn;
     this._send(conn, this.hello());
     let n = 0;
     const ping = () => { if (conn.open && n++ < 10) { this._send(conn, { type: "ping", c: Date.now() }); setTimeout(ping, 300); } };
@@ -388,6 +398,7 @@ const Net = {
         break;
       }
       case "welcome": myId = m.id; break;
+      case "preview": onPreview(m); break;
       case "full": toast("房間滿了（最多 6 人）"); this.leave(); show("lib"); break;
       case "state": onState(m); this._checkSong(m); break;
       case "pitch": onPitch(m); break;
@@ -523,10 +534,47 @@ $("reqForm").onsubmit = e => {
   inp.value = ""; Net.request(q);
   inp.placeholder = "已送出給房主～";
 };
-$("copyLink").onclick = () => {
-  const url = location.origin + location.pathname + "?join=" + Net.code;
-  navigator.clipboard.writeText(url).then(() => { $("copyLink").textContent = "已複製 ✓"; setTimeout(() => $("copyLink").textContent = "複製邀請連結", 2000); });
+const inviteUrl = () => location.origin + location.pathname + "?join=" + Net.code;
+$("copyLink").onclick = async () => {
+  const url = inviteUrl();
+  if (navigator.share && matchMedia("(pointer:coarse)").matches) { try { await navigator.share({ title: "來唱歌！", url }); return; } catch (e) {} }
+  navigator.clipboard.writeText(url).then(() => { $("copyLink").textContent = "已複製 ✓ 貼給朋友就好"; setTimeout(() => $("copyLink").textContent = "複製邀請連結", 2500); });
 };
+
+/* ---------- invite link landing: connect first, one tap to enter ---------- */
+let joinAvatar = null;
+async function showJoinScreen(code) {
+  show("joinScr");
+  $("jName").value = profile.name || "";
+  $("jAv").src = avOf(profile);
+  $("joinScr").style.setProperty("--pc", profile.color);
+  $("jGo").disabled = true;
+  try { await Net.join(code, false); }
+  catch (e) { $("jHostName").textContent = "找不到這個房間"; $("jSong").textContent = "房主可能已經關掉了，請他再傳一次連結"; return; }
+}
+function onPreview(m) {
+  if (!$("joinScr").classList.contains("on")) return;
+  $("jHostAv").src = avOf(m);
+  $("jHostAv").parentElement.style.setProperty("--hc", m.color);
+  $("jHostName").textContent = `${m.name} 的房間`;
+  $("jSong").textContent = m.full ? "房間滿了（最多 6 人）" : (m.song ? `現在這首：${m.song}` : "房主還在選歌") + `・房裡 ${m.count} 人`;
+  $("jGo").disabled = !!m.full;
+  if (!$("jName").value) $("jName").focus();
+}
+$("jFile").onchange = e => readAvatar(e.target.files[0], d => { profile.avatar = d; $("jAv").src = d; });
+$("jGo").onclick = async () => {
+  profile.name = $("jName").value.trim() || "玩家" + Math.floor(Math.random() * 90 + 10);
+  saveProfile(); renderMe();
+  $("jGo").disabled = true; $("jGo").textContent = "進房中…";
+  await ensureAudio().catch(e => toast("麥克風沒開，你還是可以看大家唱"));
+  document.body.classList.add("online", "guest");
+  $("roomCode").textContent = Net.code;
+  $("netStatus").textContent = "已連線";
+  show("room");
+  Net.enter();
+  history.replaceState(null, "", location.pathname);
+};
+$("jName").onkeydown = e => { if (e.key === "Enter" && !$("jGo").disabled) $("jGo").click(); };
 
 async function prepRoom() {
   if (!profile.name) await openProfile();
@@ -1089,7 +1137,8 @@ $("podBack").onclick = () => show("room");
   renderMe();
   show("lib");
   await loadSongs();
-  if (Q.get("join")) { $("joinCode").value = Q.get("join").replace(/\D/g, "").slice(0, 6); $("joinCode").focus(); }
+  const jc = (Q.get("join") || "").replace(/\D/g, "").slice(0, 6);
+  if (jc.length === 6) showJoinScreen(jc);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (TEST && Q.get("id") && !Q.get("join") && !Q.get("hosttest")) {
     const s = songs.find(x => x.id === Q.get("id")) || songs[0];

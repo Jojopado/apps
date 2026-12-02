@@ -28,3 +28,16 @@
 .toast{position:fixed;left:50%;bottom:30px;translate:-50% 0;background:#ff6b6b;color:#fff;font-weight:700;padding:10px 20px;border-radius:999px;opacity:0;transition:opacity .3s;z-index:60;pointer-events:none}
 .toast.on{opacity:1}
 @media (max-width:760px){.homeact{grid-template-columns:1fr}.plist{display:none}.nowsong{flex-wrap:wrap}.nowsong .th{width:100%}}
+/* invite landing */
+.jcard{width:min(420px,92vw);background:#1a1240;border:1px solid rgba(255,255,255,.14);border-radius:28px;padding:28px;display:flex;flex-direction:column;align-items:center;gap:16px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.jhost{display:flex;align-items:center;gap:14px;align-self:stretch;background:rgba(255,255,255,.06);border-radius:18px;padding:12px}
+.jhost img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid var(--hc,#ffc94a);background:#2a2050}
+.jhost small{opacity:.65;font-size:13px}
+.jhost b{display:block;font-size:20px}
+.jsong{align-self:stretch;font-size:14px;opacity:.8;text-align:center;min-height:1.2em}
+.jav{width:110px;height:110px}
+#jName{width:100%;text-align:center;font:inherit;font-size:22px;font-weight:700;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px;color:#fff;outline:0}
+#jGo{width:100%;padding:16px;border-radius:999px;font-weight:900;font-size:20px;letter-spacing:2px;background:linear-gradient(90deg,var(--gold),var(--pink));color:#2a0a2a;box-shadow:0 6px 24px rgba(255,94,168,.45)}
+#jGo:disabled{opacity:.4;box-shadow:none;cursor:wait}
+.jhint{opacity:.55;font-size:12px}
+.codebox .linkbig{background:linear-gradient(90deg,var(--gold),var(--pink));color:#2a0a2a;font-size:16px;padding:12px 22px}
