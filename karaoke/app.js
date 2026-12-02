@@ -1066,7 +1066,7 @@ function lineHTML(l) {
   if (showFuri && l.k) return l.k.map(([o, h]) => segRuby(o, h)).join("");
   return esc(l.t);
 }
-const romaOf = l => l && l.k ? l.k.map(s => s[2]).filter(x => x && x.trim()).join(" ") : "";
+const romaOf = l => l && l.r ? l.r : l && l.k ? l.k.map(s => s[2]).filter(x => x && x.trim()).join(" ") : "";
 
 /* ====================================================== judging */
 const LAT = () => TEST ? 0.045 : 0.09 + (ac.outputLatency || 0) + (ac.baseLatency || 0);
