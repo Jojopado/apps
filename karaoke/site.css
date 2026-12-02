@@ -41,3 +41,9 @@
 #jGo:disabled{opacity:.4;box-shadow:none;cursor:wait}
 .jhint{opacity:.55;font-size:12px}
 .codebox .linkbig{background:linear-gradient(90deg,var(--gold),var(--pink));color:#2a0a2a;font-size:16px;padding:12px 22px}
+
+.addbar.engine{display:none;margin-top:14px}
+body.engine .addbar.engine{display:flex}
+.enginehint{margin-top:10px;font-size:13px;opacity:.6}
+.enginehint code{background:rgba(255,255,255,.1);padding:1px 6px;border-radius:6px}
+body.engine .enginehint{display:none}

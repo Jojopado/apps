@@ -43,6 +43,13 @@
       匯入歌曲<input type="file" id="importDir" webkitdirectory directory multiple hidden>
     </label>
   </div>
+  <form class="addbar engine" id="engineBar">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <input placeholder="加歌：貼 YouTube 網址，或輸入「歌手 歌名」" autocomplete="off">
+    <button type="submit"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>加歌</button>
+  </form>
+  <div class="jobs" id="jobs"></div>
+  <p class="enginehint" id="engineHint">想直接在這裡加歌？在電腦上開 <code>start.bat</code>，這裡就會出現加歌欄，處理好的歌會自動進歌單。</p>
   <div class="importmsg" id="importMsg"></div>
   <div id="grid" class="grid"></div>
   <p id="empty" class="empty">還沒有歌。在電腦上用 start.bat 加歌，再按「匯入歌曲」選 <code>KaraokeStage\songs</code> 資料夾。<br>只想加入朋友的房間的話，不用匯入，直接輸入代碼就好。</p>

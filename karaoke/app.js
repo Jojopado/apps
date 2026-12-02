@@ -185,6 +185,74 @@ $("importDir").onchange = async e => {
   loadSongs();
 };
 
+/* ====================================================== add-song engine (start.bat on this PC) */
+const ENGINE = "http://127.0.0.1:8790";
+let engineOn = false, engineJobsT = 0, engineSyncing = false;
+async function engineFetch(path, opt = {}) {
+  const r = await fetch(ENGINE + path, { ...opt, signal: AbortSignal.timeout(opt.timeout || 4000) });
+  if (!r.ok) throw new Error(r.status);
+  return r;
+}
+async function engineProbe() {
+  try {
+    const list = await (await engineFetch("/api/songs", { timeout: 1500 })).json();
+    if (!engineOn) { engineOn = true; document.body.classList.add("engine"); }
+    engineSync(list);
+    engineJobs();
+  } catch (e) {
+    if (engineOn) { engineOn = false; document.body.classList.remove("engine"); }
+  }
+}
+async function engineSync(list) {
+  if (engineSyncing) return;
+  engineSyncing = true;
+  try {
+    const have = new Set((await DB.all("meta")).map(m => m.id));
+    const todo = list.filter(m => !have.has(m.id));
+    for (const [k, meta] of todo.entries()) {
+      $("importMsg").textContent = `從電腦同步歌曲（${k + 1}/${todo.length}）：${meta.title}…`;
+      const blobs = {};
+      for (const n of ["chart.json", "inst.m4a", "vocals.m4a", meta.video].filter(Boolean)) {
+        try { blobs[n] = new Blob([await (await engineFetch(`/songs/${meta.id}/${n}`, { timeout: 120000 })).blob()], { type: MIME[n] }); }
+        catch (e) { if (n !== meta.video && n !== "vocals.m4a") throw e; }
+      }
+      const m = { ...meta, imported: Date.now() };
+      delete m.best;
+      await saveSong(m, blobs);
+    }
+    if (todo.length) { $("importMsg").textContent = `已從電腦同步 ${todo.length} 首歌`; loadSongs(); }
+  } catch (e) { $("importMsg").textContent = "同步歌曲失敗，稍後會再試"; }
+  engineSyncing = false;
+}
+const ESTEPS = [["download", "下載"], ["separate", "去人聲"], ["pitch", "扒音程"], ["lyrics", "歌詞"]];
+async function engineJobs() {
+  clearTimeout(engineJobsT);
+  let jobs = [];
+  try { jobs = await (await engineFetch("/api/jobs")).json(); } catch (e) { return; }
+  let active = false, html = "", finished = false;
+  for (const j of jobs) {
+    if (j.done && !j.error) { finished = true; engineFetch("/api/dismiss", { method: "POST", body: JSON.stringify({ id: j.id }) }).catch(() => {}); continue; }
+    if (!j.done) active = true;
+    const idx = ESTEPS.findIndex(x => x[0] === j.stage);
+    html += `<div class="job${j.error ? " err" : ""}"><div class="jt"><b>${esc(j.q)}</b><small>${j.error ? "失敗：" + esc(j.error) :
+      j.stage === "queue" ? "排隊中…" : esc(j.msg || "") + (j.stage === "download" ? ` ${j.pct}%` : "")}</small></div>
+      <div class="steps">${ESTEPS.map((x, i) => `<i class="${i < idx ? "ok" : i === idx ? "now" : ""}">${x[1]}</i>`).join("")}</div>
+      ${j.error ? `<button data-edis="${j.id}">關閉</button>` : ""}</div>`;
+  }
+  $("jobs").innerHTML = html;
+  for (const b of $$("[data-edis]")) b.onclick = () => engineFetch("/api/dismiss", { method: "POST", body: JSON.stringify({ id: b.dataset.edis }) }).then(engineJobs);
+  if (finished) engineProbe();
+  if (active) engineJobsT = setTimeout(engineJobs, 1500);
+}
+$("engineBar").onsubmit = async e => {
+  e.preventDefault();
+  const inp = $("engineBar").querySelector("input"), q = inp.value.trim();
+  if (!q) return;
+  inp.value = "";
+  try { await engineFetch("/api/add", { method: "POST", body: JSON.stringify({ q }) }); engineJobs(); }
+  catch (err) { toast("連不到電腦上的加歌程式，確認 start.bat 有開著"); engineProbe(); }
+};
+
 /* ====================================================== networking (PeerJS star: host relays) */
 let myId = null, roomState = null, clockOff = 0, bestRtt = 1e9;
 const hostNow = () => Date.now() + clockOff;
@@ -1140,6 +1208,8 @@ $("podBack").onclick = () => show("room");
   const jc = (Q.get("join") || "").replace(/\D/g, "").slice(0, 6);
   if (jc.length === 6) showJoinScreen(jc);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  engineProbe();
+  setInterval(() => { if ($("lib").classList.contains("on")) engineProbe(); }, 8000);
   if (TEST && Q.get("id") && !Q.get("join") && !Q.get("hosttest")) {
     const s = songs.find(x => x.id === Q.get("id")) || songs[0];
     if (s) startSolo(s);
