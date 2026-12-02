@@ -169,6 +169,18 @@
   </form>
 </div>
 
+<div class="modal" id="syncEd">
+  <div class="se">
+    <div class="seTop"><b id="seTitle"></b><span id="seClock">0:00</span><button id="seClose" title="關閉">✕</button></div>
+    <p class="seHelp">聽歌，每一句<b>開始唱的那一刻</b>按一下大按鈕（電腦可以按空白鍵）</p>
+    <div class="seLines"><div id="sePrev"></div><div id="seCur"></div><div id="seNext"></div></div>
+    <div class="seProg"><i id="seBar"></i></div>
+    <button id="seTap" class="seTap">▶ 播放</button>
+    <div class="seRow"><button id="seBack">↶ 退一句</button><button id="seSave">存檔</button></div>
+    <small id="seInfo"></small>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script src="app.js"></script>

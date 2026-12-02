@@ -139,11 +139,13 @@ async function loadSongs() {
     c.innerHTML = `<div class="th" style="background-image:url('${esc(s.thumbnail || "")}')"></div>
       <div class="play"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="currentColor"/></svg></div>
       ${bests[s.id] ? `<div class="best">${bests[s.id].toFixed(3)}</div>` : ""}
+      <button class="edit" title="調字幕時間"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg></button>
       <button class="del" title="從這個瀏覽器刪除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></button>
       <div class="meta"><b></b><small></small></div>`;
     c.querySelector(".meta b").textContent = s.title;
     c.querySelector(".meta small").textContent = (s.artist || "") + (s.duration ? " · " + fmtTime(s.duration) : "");
     c.onclick = () => startSolo(s);
+    c.querySelector(".edit").onclick = e => { e.stopPropagation(); openSyncEditor(s); };
     c.querySelector(".del").onclick = async e => {
       e.stopPropagation(); c.style.opacity = .3;
       await deleteSong(s.id); loadSongs();
@@ -207,8 +209,17 @@ async function engineSync(list) {
   if (engineSyncing) return;
   engineSyncing = true;
   try {
-    const have = new Set((await DB.all("meta")).map(m => m.id));
+    const haveM = new Map((await DB.all("meta")).map(m => [m.id, m]));
+    const have = new Set(haveM.keys());
     const todo = list.filter(m => !have.has(m.id));
+    // lyrics fixed on the PC -> refresh just the chart here
+    for (const m of list.filter(m => have.has(m.id) && m.chartv && haveM.get(m.id).chartv !== m.chartv)) {
+      try {
+        const b = new Blob([await (await engineFetch(`/songs/${m.id}/chart.json`, { timeout: 20000 })).blob()], { type: MIME["chart.json"] });
+        await DB.put("files", `${m.id}/chart.json`, b);
+        const mm = haveM.get(m.id); mm.chartv = m.chartv; await DB.put("meta", m.id, mm);
+      } catch (e) {}
+    }
     for (const [k, meta] of todo.entries()) {
       $("importMsg").textContent = `從電腦同步歌曲（${k + 1}/${todo.length}）：${meta.title}…`;
       const blobs = {};
@@ -502,7 +513,7 @@ const Net = {
     const meta = await DB.get("meta", id);
     if (!meta) return;
     const R = this.room;
-    R.song = { id: meta.id, title: meta.title, artist: meta.artist, thumbnail: meta.thumbnail, duration: meta.duration, video: meta.video, files: meta.files };
+    R.song = { id: meta.id, title: meta.title, artist: meta.artist, thumbnail: meta.thumbnail, duration: meta.duration, video: meta.video, files: meta.files, chartv: meta.chartv || 0 };
     R.phase = "lobby"; R.results = [];
     for (const p of R.players.values()) if (!p.host) { if (p.ready !== id) p.ready = null; }
     R.players.get("host").ready = id;
@@ -631,7 +642,7 @@ const Net = {
     if (me && me.ready === st.song.id) return;
     this._asking = st.song.id;
     const have = await DB.get("meta", st.song.id);
-    if (have) { this._send(this.conn, { type: "ready", id: st.song.id }); }
+    if (have && (have.chartv || 0) === (st.song.chartv || 0)) { this._send(this.conn, { type: "ready", id: st.song.id }); }
     else { this._send(this.conn, { type: "need", id: st.song.id }); }
   },
 
@@ -1366,3 +1377,115 @@ $("podBack").onclick = () => show("room");
     if (s) startSolo(s);
   }
 })();
+
+
+/* ====================================================== tap-to-sync lyric timing editor */
+const SE = { ac: null, bufs: [], src: [], t0: 0, at: 0, playing: false, chart: null, song: null, i: 0, taps: [], raf: 0 };
+const SE_REACT = 0.12;   // people tap a little after they hear the line start
+async function openSyncEditor(s) {
+  try {
+    const ch = JSON.parse(await (await getFile(s.id, "chart.json")).text());
+    if (!ch.lyrics || !ch.lyrics.length) return toast("這首沒有歌詞");
+    Object.assign(SE, { song: s, chart: ch, taps: ch.lyrics.map(() => null), i: 0, at: 0 });
+    SE.ac = SE.ac || new (window.AudioContext || window.webkitAudioContext)();
+    $("seTitle").textContent = s.title; $("seTap").textContent = "載入中…"; $("seCur").textContent = "";
+    $("syncEd").classList.add("on");
+    SE.bufs = (await Promise.all(["inst.m4a", "vocals.m4a"].map(async n => {
+      const b = await getFile(s.id, n); return b ? SE.ac.decodeAudioData(await b.arrayBuffer()) : null;
+    }))).filter(Boolean);
+    $("seTap").textContent = "▶ 播放";
+    seRender();
+  } catch (e) { toast("打不開這首：" + e.message); seClose(); }
+}
+const seNow = () => SE.playing ? SE.ac.currentTime - SE.t0 : SE.at;
+function sePlay(from) {
+  seStop();
+  from = Math.max(0, from);
+  SE.ac.resume();
+  SE.src = SE.bufs.map(b => { const n = SE.ac.createBufferSource(); n.buffer = b; n.connect(SE.ac.destination); n.start(0, from); return n; });
+  SE.t0 = SE.ac.currentTime - from; SE.playing = true;
+  $("seTap").textContent = SE.i < SE.chart.lyrics.length ? "這句開始！" : "▶ 播放";
+  seTick();
+}
+function seStop() {
+  for (const n of SE.src) { try { n.stop(); } catch (e) {} }
+  if (SE.playing) SE.at = seNow();
+  SE.src = []; SE.playing = false; cancelAnimationFrame(SE.raf);
+}
+function seTick() {
+  const t = seNow(), dur = SE.bufs[0] ? SE.bufs[0].duration : 1;
+  $("seClock").textContent = fmtTime(t);
+  $("seBar").style.width = (100 * Math.min(1, t / dur)).toFixed(1) + "%";
+  if (t > dur + 0.5) { seStop(); $("seTap").textContent = "▶ 播放"; return; }
+  SE.raf = requestAnimationFrame(seTick);
+}
+function seRender() {
+  const L = SE.chart.lyrics, i = SE.i;
+  const line = k => k >= 0 && k < L.length ? esc(L[k].t) : "";
+  $("sePrev").innerHTML = line(i - 1);
+  $("seCur").innerHTML = i < L.length ? line(i) : "全部按完了！按「存檔」";
+  $("seNext").innerHTML = line(i + 1);
+  $("seInfo").textContent = `${Math.min(i, L.length)} / ${L.length} 句`;
+}
+function seTap() {
+  if (!SE.bufs.length) return;
+  if (!SE.playing) { sePlay(SE.i ? (SE.taps[SE.i - 1] ?? 0) - 0.5 : 0); return; }
+  if (SE.i >= SE.chart.lyrics.length) return;
+  SE.taps[SE.i] = Math.max(0, seNow() - SE_REACT);
+  SE.i++; seRender();
+  const b = $("seTap"); b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit");
+}
+function seBack() {
+  if (!SE.i) return;
+  SE.i--; SE.taps[SE.i] = null;
+  const t = SE.i ? SE.taps[SE.i - 1] ?? 0 : 0;
+  seRender();
+  sePlay(t - 0.5);
+}
+function seRetime(ch, taps) {
+  const L = ch.lyrics;
+  let off = 0;
+  const ns = L.map((l, k) => { if (taps[k] != null) { off = taps[k] - l.s; return taps[k]; } return l.s + off; });
+  const notes = ch.notes;   // [t, d, p]
+  return L.map((l, k) => {
+    const s0 = ns[k], nxt = k + 1 < L.length ? ns[k + 1] : s0 + 12;
+    // the line ends where its singing ends: last note that starts inside this line's window
+    let end = 0;
+    for (const n of notes) if (n[0] >= s0 - 0.1 && n[0] < nxt - 0.1) end = Math.max(end, n[0] + n[1]);
+    const e0 = Math.min(nxt - 0.05, end ? end + 0.1 : s0 + Math.max(1, l.e - l.s));
+    const e = Math.max(s0 + 0.3, e0);
+    const os = l.s, od = Math.max(0.01, l.e - l.s), sc = (e - s0) / od;
+    const w = (l.w || []).map(x => ({ ...x, s: +(s0 + Math.max(0, x.s - os) * sc).toFixed(2), e: +Math.min(e, s0 + Math.max(0, x.e - os) * sc).toFixed(2) }));
+    return { ...l, s: +s0.toFixed(2), e: +e.toFixed(2), w };
+  });
+}
+async function seSave() {
+  seStop();
+  if (!SE.taps.some(x => x != null)) return seClose();
+  const ch = SE.chart, id = SE.song.id;
+  ch.lyrics = seRetime(ch, SE.taps);
+  ch.lyrics_align = "tap";
+  await DB.put("files", `${id}/chart.json`, new Blob([JSON.stringify(ch)], { type: MIME["chart.json"] }));
+  const meta = await DB.get("meta", id);
+  meta.chartv = Date.now();
+  if (engineOn) {
+    try {
+      const r = await (await engineFetch("/api/chart", { method: "POST", body: JSON.stringify({ id, chart: ch }), timeout: 10000 })).json();
+      if (r.chartv) meta.chartv = r.chartv;
+    } catch (e) {}
+  }
+  await DB.put("meta", id, meta);
+  toast("字幕時間存好了 ✓" + (engineOn ? "（電腦裡的也更新了）" : ""));
+  seClose(); loadSongs();
+}
+function seClose() { seStop(); $("syncEd").classList.remove("on"); }
+$("seTap").onclick = seTap;
+$("seBack").onclick = seBack;
+$("seSave").onclick = seSave;
+$("seClose").onclick = seClose;
+addEventListener("keydown", e => {
+  if (!$("syncEd").classList.contains("on")) return;
+  if (e.code === "Space") { e.preventDefault(); seTap(); }
+  else if (e.code === "Backspace") { e.preventDefault(); seBack(); }
+  else if (e.code === "Escape") seClose();
+});
