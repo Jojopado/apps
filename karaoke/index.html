@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KARAOKE STAGE</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+TC:wght@500;700;900&family=Noto+Sans+JP:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style2.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div id="bg"><div class="bgimg" id="bgimg"></div><div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div></div>
+
+<!-- ============ HOME ============ -->
+<section id="lib" class="screen">
+  <header class="logo">
+    <svg viewBox="0 0 64 64" class="mic"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd36b"/><stop offset="1" stop-color="#ff5ea8"/></linearGradient></defs><rect x="22" y="4" width="20" height="34" rx="10" fill="url(#g1)"/><path d="M14 28a18 18 0 0 0 36 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M32 46v12M22 60h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+    <h1>KARAOKE<span>STAGE</span></h1>
+    <div class="grow"></div>
+    <button class="me" data-profile><img class="av" alt=""><b class="nm"></b></button>
+  </header>
+
+  <div class="homeact">
+    <button class="bigact host" id="btnHost">
+      <svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/></svg>
+      <b>開房間</b><small>用你匯入的歌，朋友輸入代碼加入</small>
+    </button>
+    <form class="bigact join" id="joinForm">
+      <svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <b>加入房間</b>
+      <div class="codein"><input id="joinCode" inputmode="numeric" maxlength="6" placeholder="6 位數代碼" autocomplete="off"><button type="submit">加入</button></div>
+    </form>
+  </div>
+
+  <div class="libhead">
+    <h2 class="sec">我的歌單 <small>存在這個瀏覽器裡・點歌單人練唱</small></h2>
+    <div class="grow"></div>
+    <label class="importbtn" title="選 KaraokeStage 的 songs 資料夾（或其中一首歌的資料夾）">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      匯入歌曲<input type="file" id="importDir" webkitdirectory directory multiple hidden>
+    </label>
+  </div>
+  <div class="importmsg" id="importMsg"></div>
+  <div id="grid" class="grid"></div>
+  <p id="empty" class="empty">還沒有歌。在電腦上用 start.bat 加歌，再按「匯入歌曲」選 <code>KaraokeStage\songs</code> 資料夾。<br>只想加入朋友的房間的話，不用匯入，直接輸入代碼就好。</p>
+</section>
+
+<!-- ============ ROOM ============ -->
+<section id="room" class="screen">
+  <div class="roomwrap">
+    <aside class="plist" id="roomPlayers"></aside>
+    <main class="rmain">
+      <div class="rtop">
+        <button class="icon" id="roomBack" title="離開房間"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <h2>線上房間</h2>
+        <div class="grow"></div>
+        <button class="me" data-profile><img class="av" alt=""><b class="nm"></b></button>
+      </div>
+      <div class="codebox" id="codeBox">
+        <small>房間代碼</small><b id="roomCode">------</b>
+        <button id="copyLink" class="host-only">複製邀請連結</button>
+        <span id="netStatus"></span>
+      </div>
+      <div class="nowsong" id="nowSong">
+        <div class="th" id="nsThumb"></div>
+        <div class="nsinfo"><small>這首歌</small><b id="nsTitle">房主還沒選歌</b><span id="nsArtist"></span><em id="nsReady"></em></div>
+        <button class="startbtn host-only" id="startBtn"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z" fill="currentColor"/></svg>開始</button>
+        <div class="waiting guest-only" id="waitTxt">等房主開始…</div>
+      </div>
+      <div class="reqs host-only" id="reqs"></div>
+      <form class="addbar small guest-only" id="reqForm">
+        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="2.2" fill="none"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/></svg>
+        <input placeholder="想唱什麼？跟房主點歌" autocomplete="off">
+        <button type="submit">點歌</button>
+      </form>
+      <div class="host-only">
+        <h3 class="pickh">選一首歌</h3>
+        <div class="pick" id="pickList"></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ STAGE ============ -->
+<section id="stage" class="screen">
+  <div class="mv" id="mv"><video id="mvVideo" muted playsinline preload="auto"></video><div class="mvshade"></div></div>
+  <div class="topbar">
+    <button class="icon" id="btnExit" title="離開"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="songinfo"><b id="sTitle"></b><small id="sArtist"></small></div>
+    <button class="tog ja-only" id="togFuri" title="假名注音"><span class="ruby-ic">漢<i>かん</i></span></button>
+    <button class="tog ja-only" id="togRoma" title="羅馬拼音"><b>Aa</b></button>
+    <button class="tog" id="togMv" title="MV：大／小／關"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg></button>
+    <div class="vol" title="導唱人聲音量">
+      <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+      <span>導唱</span><input type="range" id="guideVol" min="0" max="100" value="15">
+    </div>
+    <button class="icon solo-only" id="btnPause" title="暫停 (空白鍵)"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg></button>
+    <div class="live"><small>音程正確率</small><b id="liveAcc">--.-<i>%</i></b></div>
+  </div>
+  <div class="progress"><div id="prog"></div></div>
+  <aside class="splayers" id="stagePlayers"></aside>
+  <div class="lyrics">
+    <div class="line cur" id="lyCur"><span class="base"></span><span class="fill"></span></div>
+    <div class="roma" id="lyRoma"></div>
+    <div class="line nxt" id="lyNext"></div>
+  </div>
+  <div class="lane"><canvas id="lane"></canvas><div class="micwarn" id="micWarn">偵測不到聲音，確認麥克風有開</div></div>
+  <div class="pausebox" id="pauseBox"><b>暫停</b><div><button id="btnResume">繼續</button><button id="btnRestart">重唱</button><button id="btnQuit">回歌單</button></div></div>
+  <div class="countdown" id="countdown"></div>
+  <div class="waitall" id="waitAll">等其他人唱完…</div>
+</section>
+
+<!-- ============ RESULT (solo) ============ -->
+<section id="result" class="screen center">
+  <div class="rcard">
+    <small id="rTitle"></small>
+    <div class="score"><span id="rScore">0.000</span><i>點</i></div>
+    <div class="newbest" id="rBest">自己的最高分！</div>
+    <div class="bars">
+      <div class="bar"><span>音程正確率</span><div><i id="bAcc"></i></div><b id="vAcc"></b></div>
+      <div class="bar"><span>安定性</span><div><i id="bStab"></i></div><b id="vStab"></b></div>
+      <div class="bar"><span>長音</span><div><i id="bLong"></i></div><b id="vLong"></b></div>
+    </div>
+    <p id="rComment" class="comment"></p>
+    <div class="rbtns"><button id="rAgain">再唱一次</button><button id="rBack" class="ghost">回歌單</button></div>
+  </div>
+</section>
+
+<!-- ============ PODIUM (online) ============ -->
+<section id="podium" class="screen center">
+  <div class="pod">
+    <small id="podTitle"></small>
+    <div class="steps3" id="podSteps"></div>
+    <div class="podrest" id="podRest"></div>
+    <div class="rbtns"><button id="podBack">回房間</button></div>
+  </div>
+</section>
+
+<!-- ============ PROFILE ============ -->
+<div class="modal" id="profile">
+  <form class="pcard" id="profForm">
+    <h3>你的名牌</h3>
+    <label class="avpick" title="上傳頭貼"><img id="pfAv" alt=""><span>換頭貼</span><input type="file" id="pfFile" accept="image/*" hidden></label>
+    <input id="pfName" maxlength="16" placeholder="暱稱" autocomplete="off">
+    <div class="swatches" id="pfColors"></div>
+    <button type="submit">好了</button>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
