@@ -17,7 +17,8 @@ function full(p){
 function fk(p){
   const j = {};
   j.hip = [0,0];
-  j.sh = pt(j.hip, p.torso, L.torso);
+  if (p.torso2 != null){ j.mid = pt(j.hip, p.torso, L.torso/2); j.sh = pt(j.mid, p.torso2, L.torso/2); }
+  else j.sh = pt(j.hip, p.torso, L.torso);
   j.head = pt(j.sh, p.neck, L.neck + L.head);
   j.el = pt(j.sh, p.ua, L.ua);  j.wr = pt(j.el, p.fa, L.fa);
   j.el2 = pt(j.sh, p.ua2, L.ua); j.wr2 = pt(j.el2, p.fa2, L.fa);
@@ -104,7 +105,8 @@ function drawBody(j, eq){
   if (eq) s += drawEq(j, eq, true, sh);
   s += circ(sh(j.wr2), 4, C.skin2);
   // 身體
-  s += line(j.hip, j.sh, 22, C.shirt);
+  if (j.mid){ s += line(j.hip, j.mid, 22, C.shirt) + line(j.mid, j.sh, 22, C.shirt) + circ(j.mid, 11, C.shirt); }
+  else s += line(j.hip, j.sh, 22, C.shirt);
   s += line(j.sh, j.head, 8, C.skin);
   // 近側腳
   s += line(j.hip, j.kn, 14, C.leg) + line(j.kn, j.an, 12, C.leg);
@@ -337,6 +339,50 @@ EX.hipflexor = {
     anchor:{joint:'kn', at:[0,6]}, mat:true,
     props:[{type:'box', under:'wr2', frame:0, gap:4, w:30, dx:4}],
     frames:[ F(full(Object.assign({}, KNEEL, {ua2:-15, fa2:-10})),1400,600), F(full(Object.assign({}, KNEEL, {torso:91, th:-112, th2:1.2, sh2:-94.5, ua2:-14, fa2:-9})),1400,3200) ] }
+};
+
+/* 腹部 */
+EX.crunch = {
+  name:'捲腹', gear:'瑜珈墊', kind:'reps', reps:10, min:6, max:15,
+  tempo:'吐氣捲起 1 秒・停 1 秒・下 2 秒',
+  cues:['膝蓋彎曲，腳踩地','吐氣，肚子出力把肩膀捲離地面','手往膝蓋方向滑，下背留在地上'],
+  mistakes:['用手抱頭把脖子往前拉','整個人坐起來，用到大腿出力'],
+  note:'只捲起上背，不用坐起來。脖子痠就把一手放在頭後面輕輕托著。',
+  focus:'下背貼地、肩膀捲起',
+  std:{ anchor:{joint:'hip', at:[0,9]}, mat:true, arrow:{j:'sh', a:0, b:1, off:[0,14]},
+    frames:[ F(full(Object.assign({}, LIE, {torso2:180, ua:-3, fa:0})),1000,500), F(full(Object.assign({}, LIE, {torso:179, torso2:152, neck:145, ua:12, fa:12})),1800,700) ] },
+  simple:{ label:'小幅度', desc:'肩膀離地一點點就好，先感覺肚子出力。',
+    anchor:{joint:'hip', at:[0,9]}, mat:true, arrow:{j:'sh', a:0, b:1, off:[0,14]},
+    frames:[ F(full(Object.assign({}, LIE, {torso2:180, ua:-3, fa:0})),1000,500), F(full(Object.assign({}, LIE, {torso:180, torso2:162, neck:158, ua:6, fa:6})),1600,600) ] }
+};
+EX.reversecrunch = {
+  name:'反向捲腹', gear:'瑜珈墊', kind:'reps', reps:10, min:6, max:15,
+  tempo:'捲起 1 秒・下 2 秒',
+  cues:['躺著，膝蓋彎曲抬起來','吐氣，用下腹把骨盆往肚臍方向捲','慢慢放回，腰不要拱起來'],
+  mistakes:['用腿甩上去','放下太快、腰離開地面'],
+  note:'下腹出力把骨盆往後捲，也是在練骨盆後傾。手放兩側壓地面幫忙穩住。',
+  focus:'用下腹捲骨盆',
+  std:{ anchor:{joint:'sh', at:[0,9]}, mat:true, arrow:{j:'kn', a:0, b:1, off:[0,12]},
+    frames:[ F(full({torso:180, torso2:180, neck:180, th:90, sh:0, ft:90, ua:-2, fa:0}),1200,400), F(full({torso:212, torso2:176, neck:176, th:125, sh:25, ft:115, ua:-2, fa:0}),1300,600) ] },
+  simple:{ label:'腳跟點地', desc:'膝蓋彎曲，腳跟輕點地面再抬起，幅度小。',
+    anchor:{joint:'sh', at:[0,9]}, mat:true, arrow:{j:'kn', a:0, b:1, off:[0,12]},
+    frames:[ F(full({torso:180, torso2:180, neck:180, th:55, sh:-65, ft:10, ua:-2, fa:0}),1200,400), F(full({torso:180, torso2:180, neck:180, th:95, sh:-5, ft:80, ua:-2, fa:0}),1300,600) ] }
+};
+const CRAWL = {torso:9, neck:20, th:-90, sh:180, ft:180, th2:-90, sh2:180, ft2:180, ua:-90, fa:-90, ua2:-90, fa2:-90};
+EX.birddog = {
+  name:'鳥狗式', gear:'瑜珈墊', kind:'reps', reps:6, min:4, max:10, perSide:true, holdEach:2,
+  tempo:'伸出停 2 秒・慢慢收回',
+  cues:['手在肩膀下、膝蓋在髖部下','對側的手和腳慢慢往前、往後伸','背保持平，像背上放一杯水'],
+  mistakes:['腳抬太高，腰往下凹','身體歪向一邊'],
+  note:'四點跪姿比站著穩，練核心也順便練平衡。晃就先只伸手。',
+  focus:'背保持平',
+  std:{ anchor:{mode:'ground', at:[0,6]}, mat:true,
+    frames:[ F(full(CRAWL),1300,300), F(full(Object.assign({}, CRAWL, {th:176, sh:178, ft:265, ua2:12, fa2:10})),1300,1500),
+             F(full(CRAWL),1300,300), F(full(Object.assign({}, CRAWL, {th2:176, sh2:178, ft2:265, ua:12, fa:10})),1300,1500) ] },
+  simple:{ label:'只伸手', desc:'膝蓋都留在地上，一次只把一隻手往前伸。',
+    anchor:{mode:'ground', at:[0,6]}, mat:true,
+    frames:[ F(full(CRAWL),1300,300), F(full(Object.assign({}, CRAWL, {ua2:12, fa2:10})),1300,1500),
+             F(full(CRAWL),1300,300), F(full(Object.assign({}, CRAWL, {ua:12, fa:10})),1300,1500) ] }
 };
 
 for (const id in EX){ EX[id].id = id; }
