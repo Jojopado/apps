@@ -216,6 +216,7 @@ let S;
 const NATIVE = !!(window.__HF_NATIVE && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.hf);
 const native = msg => { try { NATIVE && window.webkit.messageHandlers.hf.postMessage(msg); } catch(e){} };
 try { S = (NATIVE && window.__HF_SAVED) || JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch(e){ S = defaults(); }
+{ const d = defaults().ex; for (const id in d) if (!S.ex[id]) S.ex[id] = Object.assign(d[id], {simple: S.profile && S.profile.pain!=='no'}); } // 新增動作補進舊存檔
 const save = () => { const j = JSON.stringify(S); try { localStorage.setItem(KEY, j); } catch(e){} native({type:'save', data:j}); };
 
 /* ---------------- plan ---------------- */
@@ -225,20 +226,22 @@ function weekNo(){ return Math.min(4, Math.floor(Math.max(0, daysBetween(parse(S
 const SESS = {
   A:['squat','deadlift','floorpress','row','deadbug'],
   B:['squat','bridge','press','row','plank'],
+  POS:['pelvictilt','hipflexor'],
   BAL:['singleleg','shortfoot']
 };
-const SHORT = { A:['squat','deadlift','row','deadbug'], B:['squat','bridge','row','plank'] };
-function nextVariant(){ return S.log.filter(l=>l.type==='s').length % 2 ? 'B' : 'A'; }
+const SOFT = ['singleleg','shortfoot','pelvictilt','hipflexor']; // 輔助動作：第 1 週 1 組，之後 2 組
+const SHORT = { A:['squat','deadlift','row','hipflexor'], B:['squat','bridge','row','hipflexor'] };
+function nextVariant(){ return S.log.filter(l=>l.type==='s' && (l.variant==='A'||l.variant==='B')).length % 2 ? 'B' : 'A'; }
 function baseSets(){ return weekNo()===1 ? 1 : 2; }
 function itemFor(id, short){
   const e = EX[id], st = S.ex[id];
-  const sets = short ? 1 : Math.min(3, (['singleleg','shortfoot'].includes(id) ? (weekNo()===1?1:2) : baseSets()) + st.bonus);
+  const sets = short ? 1 : Math.min(3, (SOFT.includes(id) ? (weekNo()===1?1:2) : baseSets()) + st.bonus);
   return { id, sets, reps: st.reps, secs: st.secs, weight: st.weight, simple: st.simple };
 }
 function buildSession(type, short){
   if (type==='w'){ const min = short ? 8 : [15,20,25,25][weekNo()-1]; return { type:'w', short, items:[{id:'walk', sets:1, secs:min*60}] }; }
   const v = nextVariant();
-  const ids = short ? SHORT[v] : SESS[v].concat(SESS.BAL);
+  const ids = short ? SHORT[v] : SESS[v].concat(SESS.POS, SESS.BAL);
   return { type:'s', variant:v, short, items: ids.map(id=>itemFor(id, short)) };
 }
 function estMin(sess){
@@ -359,14 +362,17 @@ function renderToday(){
     const l = doneToday.at(-1);
     hero = `<div class="card" style="text-align:center;padding:26px 18px">
       <div class="done-hero" style="margin:0"><div class="big">${ic('check','ic',3).replace('class="ic"','class="ic" style="width:48px;height:48px"')}</div></div>
-      <h2>今天完成了</h2><p class="sub" style="margin:6px 0 16px">${l.type==='s'?'肌力 '+(l.variant||''):'快走'}・${Math.max(1,Math.round(l.dur/60))} 分鐘。明天見。</p>
+      <h2>今天完成了</h2><p class="sub" style="margin:6px 0 16px">${l.type==='s'?(['A','B'].includes(l.variant)?'肌力 '+l.variant:(l.variant||'肌力')):'快走'}・${Math.max(1,Math.round(l.dur/60))} 分鐘。明天見。</p>
       <button class="btn ghost" data-act="again">${ic('plus')} 想再動一下：快走 8 分鐘</button></div>`;
   } else if (type==='r' || restMarked){
     hero = `<div class="card" style="padding:22px 18px">
       <div class="row"><div class="dot" style="width:52px;height:52px">${ic('moon')}</div><div><h2>${restMarked?'今天休息':'休息日'}</h2><div class="sub">休息也是計畫的一部分，不用補課。</div></div></div>
       <div class="gap"></div>
       <div class="two"><button class="btn ghost" data-act="walk8">${ic('walk')} 輕鬆快走 8 分</button>
-      ${restMarked?`<button class="btn ghost" data-act="unrest">${ic('back')} 改回要練</button>`:`<button class="btn ghost" data-act="bal">${ic('body')} 平衡 5 分鐘</button>`}</div></div>`;
+      <button class="btn ghost" data-act="pos">${ic('body')} 骨盆 5 分鐘</button></div>
+      <div class="gap" style="height:10px"></div>
+      <div class="two"><button class="btn ghost" data-act="bal">${ic('body')} 平衡 5 分鐘</button>
+      ${restMarked?`<button class="btn ghost" data-act="unrest">${ic('back')} 改回要練</button>`:'<span></span>'}</div></div>`;
   } else {
     const title = type==='s' ? `肌力 ${sess.variant}` : '快走';
     const color = type==='s' ? 'var(--teal)' : 'var(--blue)';
@@ -378,8 +384,8 @@ function renderToday(){
         <div class="two"><button class="btn ghost" data-act="short">${ic('bolt')} 8 分鐘版</button><button class="btn ghost" data-act="rest">${ic('moon')} 今天休息</button></div>
       </div>
       <div class="exlist">${sess.items.map(it=>{ const e=EX[it.id];
-        const bal = ['singleleg','shortfoot'].includes(it.id);
-        return `<button class="exrow" data-detail="${it.id}">${thumb(it.id, it.simple)}<div><div class="nm">${e.name}${it.simple && e.simple && e.simple!==e.std?`<span class="pill" style="background:#F1EEE7;color:var(--mute);padding:2px 8px;margin-left:6px;font-size:11.5px">${e.simple.label}</span>`:''}</div><div class="meta num">${amountText(it)}${it.weight && e.load?`・${it.weight} kg`:''}</div></div><span class="tag">${bal?'平衡':''}</span></button>`; }).join('')}</div></div>`;
+        const tag = SESS.BAL.includes(it.id) ? '平衡' : SESS.POS.includes(it.id) ? '骨盆' : '';
+        return `<button class="exrow" data-detail="${it.id}">${thumb(it.id, it.simple)}<div><div class="nm">${e.name}${it.simple && e.simple && e.simple!==e.std?`<span class="pill" style="background:#F1EEE7;color:var(--mute);padding:2px 8px;margin-left:6px;font-size:11.5px">${e.simple.label}</span>`:''}</div><div class="meta num">${amountText(it)}${it.weight && e.load?`・${it.weight} kg`:''}</div></div><span class="tag">${tag}</span></button>`; }).join('')}</div></div>`;
   }
   app.innerHTML = `<div class="screen">
     <div class="spread"><div><div class="sub" style="font-weight:700">${d.getMonth()+1} 月 ${d.getDate()} 日・星期${WD[d.getDay()]}</div><h1 style="margin-top:4px">今天動一下</h1></div></div>
@@ -405,6 +411,7 @@ function renderToday(){
     if (act==='rest'){ S.rest[k]=1; save(); renderToday(); toast('好，今天休息。不用補課'); }
     if (act==='unrest'){ delete S.rest[k]; save(); renderToday(); }
     if (act==='walk8' || act==='again') startPlayer(buildSession('w', true));
+    if (act==='pos') startPlayer({type:'s', variant:'骨盆', short:true, items:SESS.POS.map(id=>itemFor(id,false))});
     if (act==='bal') startPlayer({type:'s', variant:'平衡', short:true, items:SESS.BAL.map(id=>itemFor(id,false))});
     if (act==='waist') openInput('waist');
     if (act==='weight') openInput('weight');
@@ -499,7 +506,7 @@ function drawPlayer(){
   const v = variantOf(it.id, simple);
   const hasSimple = e.simple && e.simple!==e.std;
   const isHold = e.kind==='hold', isWalk = e.kind==='walk';
-  const sideTxt = e.perSide ? (isHold ? (P.side===0?'左腳站':'右腳站') : '左右各') : '';
+  const sideTxt = e.perSide ? (isHold ? (e.sides ? e.sides[P.side] : (P.side===0?'左腳站':'右腳站')) : '左右各') : '';
   let target;
   if (isWalk) target = `<b class="num" id="tBig">${fmt(P.running||P.remain ? P.remain : it.secs)}</b><span>${P.running?'快走中':'分鐘'}</span>`;
   else if (isHold) target = `<b class="num" id="tBig">${P.running ? Math.ceil(P.remain) : st.secs}</b><span>秒${sideTxt?'・'+sideTxt:''}</span>`;
@@ -566,7 +573,7 @@ function holdDone(){
 }
 function afterSet(){
   const it = curItem(), e = EX[it.id];
-  if (P.set < it.sets){ P.set++; restScreen(e.id==='deadbug'||e.id==='plank'||e.id==='shortfoot'||e.id==='singleleg' ? 40 : 60); }
+  if (P.set < it.sets){ P.set++; restScreen(e.id==='deadbug'||e.id==='plank'||SOFT.includes(e.id) ? 40 : 60); }
   else feedbackScreen();
 }
 function nextExercise(){
@@ -698,8 +705,8 @@ function finish(){
 
 /* ================= LIBRARY ================= */
 function renderLib(){
-  const ids = ['squat','deadlift','floorpress','row','deadbug','bridge','plank','press','singleleg','shortfoot','walk'];
-  app.innerHTML = `<div class="screen"><h1>動作</h1><p class="sub" style="margin:6px 0 16px">全部都是雙腳站、坐著或躺著做，沒有跳躍和單腳負重。點開看示範。</p>
+  const ids = ['squat','deadlift','floorpress','row','deadbug','bridge','plank','press','pelvictilt','hipflexor','singleleg','shortfoot','walk'];
+  app.innerHTML = `<div class="screen"><h1>動作</h1><p class="sub" style="margin:6px 0 16px">全部都是雙腳站、坐著、跪著或躺著做，沒有跳躍和單腳負重。點開看示範。</p>
     <div class="lib">${ids.map(id=>`<button class="libc" data-detail="${id}">${thumb(id, S.ex[id]?.simple)}<b>${EX[id].name}</b><span>${EX[id].gear}</span></button>`).join('')}</div></div>`;
   hydrate();
   app.onclick = ev=>{ const d = ev.target.closest('[data-detail]'); if (d) openDetail(d.dataset.detail); };
@@ -731,7 +738,7 @@ function renderRecord(){
   for (let i=1;i<=dim;i++){ const k = dkey(new Date(d.getFullYear(), d.getMonth(), i)); const l = S.log.filter(x=>x.date===k);
     const cls = l.some(x=>x.type==='s') ? 's' : l.length ? 'w' : ''; cal += `<div class="c ${cls} ${k===dkey(d)?'t':''} num">${i}</div>`; }
   const total = S.log.length, minutes = Math.round(S.log.reduce((s,l)=>s+l.dur,0)/60);
-  const ids = ['squat','deadlift','floorpress','row','deadbug','bridge','plank','press','singleleg','shortfoot'];
+  const ids = ['squat','deadlift','floorpress','row','deadbug','bridge','plank','press','pelvictilt','hipflexor','singleleg','shortfoot'];
   const w = S.body.weight.at(-1)?.v || 72;
   app.innerHTML = `<div class="screen"><h1>紀錄</h1>
     <div class="gap"></div>

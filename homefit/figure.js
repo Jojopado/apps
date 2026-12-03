@@ -309,6 +309,36 @@ EX.walk = {
 };
 EX.walk.simple = EX.walk.std;
 
+/* 骨盆前傾改善：仰躺骨盆後傾、半跪髖屈肌伸展 */
+EX.pelvictilt = {
+  name:'仰躺骨盆後傾', gear:'瑜珈墊', kind:'reps', reps:10, min:6, max:15, holdEach:3,
+  tempo:'吐氣壓下・停 3 秒',
+  cues:['膝蓋彎曲，腳踩地','吐氣，肚臍往下沉，讓腰貼近地面','臀部不要抬起來'],
+  mistakes:['用臀部把骨盆抬離地面','憋氣'],
+  note:'學會控制骨盆位置，是改善骨盆前傾的第一步。手可以放在腰下面，感覺腰把手壓住。',
+  focus:'腰貼近地面',
+  std:{ anchor:{joint:'hip', at:[0,9]}, mat:true, tilt:true,
+    frames:[ F(full(Object.assign({}, LIE, {ua:80, fa:-80, ua2:76, fa2:-84, tilt:0})),900,500), F(full(Object.assign({}, LIE, {ua:80, fa:-80, ua2:76, fa2:-84, tilt:1})),900,2200) ] },
+  simple:{ label:'小幅度', desc:'只要感覺腰稍微往下貼就好，不用壓很用力。',
+    anchor:{joint:'hip', at:[0,9]}, mat:true, tilt:true,
+    frames:[ F(full(Object.assign({}, LIE, {ua:80, fa:-80, ua2:76, fa2:-84, tilt:0})),900,500), F(full(Object.assign({}, LIE, {ua:80, fa:-80, ua2:76, fa2:-84, tilt:0.55})),900,2200) ] }
+};
+const KNEEL = {torso:90, neck:90, th:-107, sh:180, ft:180, th2:-0.1, sh2:-89.8, ft2:0, ua:-90, fa:-90, ua2:-55, fa2:-45};
+EX.hipflexor = {
+  name:'半跪髖屈肌伸展', gear:'瑜珈墊（膝下可墊毛巾）', kind:'hold', secs:30, min:20, max:45, perSide:true, sides:['左膝跪地','右膝跪地'],
+  tempo:'慢慢呼吸',
+  cues:['後腳膝蓋跪在墊子上','先夾臀、把骨盆往後捲','身體再微微往前，大腿前側有拉感'],
+  mistakes:['腰往前凹、肚子頂出去','往前衝太多，膝蓋超過腳尖很多'],
+  note:'久坐會讓大腿前側的髖屈肌變緊，把骨盆往前拉。重點是夾臀捲骨盆，不是往前衝。',
+  focus:'夾臀、骨盆往後捲',
+  std:{ anchor:{joint:'kn', at:[0,6]}, mat:true,
+    frames:[ F(full(KNEEL),1400,600), F(full(Object.assign({}, KNEEL, {torso:92, th:-118, th2:3.2, sh2:-100.5, ua:95, fa:95})),1400,3200) ] },
+  simple:{ label:'扶椅子', desc:'手扶前方椅子穩住身體，往前的幅度小一點。',
+    anchor:{joint:'kn', at:[0,6]}, mat:true,
+    props:[{type:'box', under:'wr2', frame:0, gap:4, w:30, dx:4}],
+    frames:[ F(full(Object.assign({}, KNEEL, {ua2:-15, fa2:-10})),1400,600), F(full(Object.assign({}, KNEEL, {torso:91, th:-112, th2:1.2, sh2:-94.5, ua2:-14, fa2:-9})),1400,3200) ] }
+};
+
 for (const id in EX){ EX[id].id = id; }
 
 /* ---------- 足部特寫 ---------- */
@@ -397,8 +427,15 @@ function frameSVG(v, ms){
     const n = v._arrow.length, b = v._arrow[n-1];
     s += `<path d="M${P2(v._arrow[n-3])} L${P2(b)}" stroke="${C.accent}" stroke-width="3" marker-end="url(#hfArrow)" fill="none"/>`;
   }
-  const j = place(v.anchor, poseAt(null, v.frames, ms));
+  const pose = poseAt(null, v.frames, ms);
+  const j = place(v.anchor, pose);
   s += drawBody(j, v.eq);
+  if (v.tilt){ // 腰下的空隙（前傾）→ 貼地（後傾）
+    const t = pose.tilt||0, a = 1-t, hx = j.hip[0];
+    s += `<path d="M${hx-4},-1 Q${hx-20},${-1-12*a} ${hx-38},-1 Z" fill="#EEEAE1"/>`;
+    s += `<rect x="${hx-36}" y="-2.5" width="32" height="5" rx="2.5" fill="${C.accent}" opacity="${(0.85*t).toFixed(2)}"/>`;
+    s += `<path d="M${hx-14},-42 l0,${(14+6*t).toFixed(1)}" stroke="${C.accent}" stroke-width="3" stroke-linecap="round" marker-end="url(#hfArrow)" opacity="${(0.35+0.65*t).toFixed(2)}"/>`;
+  }
   return s;
 }
 
