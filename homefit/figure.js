@@ -385,6 +385,110 @@ EX.birddog = {
              F(full(CRAWL),1300,300), F(full(Object.assign({}, CRAWL, {ua:12, fa:10})),1300,1500) ] }
 };
 
+/* 熱身 */
+const MARCH0 = {torso:90, neck:90, th:-90, sh:-90, th2:-90, sh2:-90, ft:0, ft2:0, ua:-90, fa:-90, ua2:-90, fa2:-90};
+const kneeUp = (o, near, th, sh, arm) => Object.assign({}, o, near
+  ? {th, sh, ft:-20, ua:-90-arm, fa:-60-arm, ua2:-90+arm, fa2:-60+arm}
+  : {th2:th, sh2:sh, ft2:-20, ua2:-90-arm, fa2:-60-arm, ua:-90+arm, fa:-60+arm});
+const marchFrames = (th, sh, arm, t, h) => [ F(MARCH0,t,h), F(kneeUp(MARCH0,true,th,sh,arm),t,h), F(MARCH0,t,h), F(kneeUp(MARCH0,false,th,sh,arm),t,h) ];
+EX.march = {
+  name:'原地踏步', gear:'有支撐的鞋或赤腳', kind:'hold', secs:60, min:30, max:120,
+  tempo:'輕鬆的速度',
+  cues:['抬膝蓋，腳掌輕輕放下','手跟著自然擺動','身體挺直，正常呼吸'],
+  mistakes:['腳重重踩地','駝背低頭'],
+  note:'讓身體變熱、心跳慢慢上來。腳不穩可以一手扶牆。',
+  focus:'腳輕輕落地',
+  std:{ anchor:{mode:'ground', at:[0,5]}, frames: marchFrames(-55, -120, 25, 450, 80) },
+  simple:{ label:'扶牆小步', desc:'一手扶牆，膝蓋抬低一點。', anchor:{mode:'ground', at:[0,5]}, frames: marchFrames(-70, -108, 12, 500, 80) }
+};
+const CIRC = a => S({ua:a, fa:a, ua2:a, fa2:a});
+EX.armcircle = {
+  name:'手臂繞大圈', gear:'徒手', kind:'hold', secs:30, min:20, max:45,
+  tempo:'慢慢繞，前後各半',
+  cues:['雙腳站穩，與肩同寬','手臂伸直慢慢繞大圈','前 15 秒往前、後 15 秒往後'],
+  mistakes:['聳肩','繞太快甩手'],
+  note:'活動肩膀，等一下推、拉的動作會比較順。',
+  focus:'肩膀放鬆',
+  std:{ anchor:{joint:'an', at:[0,5]}, frames:[ F(CIRC(-90),700,0), F(CIRC(30),700,0), F(CIRC(150),700,0), F(CIRC(270),0,0) ] },
+  simple:{ label:'小圈', desc:'手肘彎曲，手放肩膀上繞小圈。', anchor:{joint:'an', at:[0,5]},
+    frames:[ F(S({ua:-60, fa:100, ua2:-60, fa2:100}),600,0), F(S({ua:0, fa:150, ua2:0, fa2:150}),600,0), F(S({ua:40, fa:-140, ua2:40, fa2:-140}),600,0), F(S({ua:-20, fa:120, ua2:-20, fa2:120}),600,0) ] }
+};
+EX.hinge = {
+  name:'徒手髖關節前彎', gear:'徒手', kind:'reps', reps:8, min:6, max:12,
+  tempo:'慢慢來',
+  cues:['手放大腿上','屁股往後推，身體往前傾','大腿後側有拉感就站起來'],
+  mistakes:['彎腰駝背','膝蓋蹲太低'],
+  note:'等一下硬舉的預演，不拿重量。',
+  focus:'屁股往後推',
+  std:{ anchor:{joint:'an', at:[0,5]}, arrow:{j:'hip', a:0, b:1, off:[-16,4]},
+    frames:[ F(S({ua:-80, fa:-75}),1600,300), F(S({torso:45, ua:-95, fa:-80, th:-70, sh:-97, neck:35}),1300,300) ] }
+};
+EX.hinge.simple = EX.hinge.std;
+EX.bwsquat = {
+  name:'徒手深蹲到椅子', gear:'椅子', kind:'reps', reps:8, min:6, max:12,
+  tempo:'慢慢來',
+  cues:['雙手往前伸幫忙平衡','屁股輕碰椅子就站起來','膝蓋對準腳尖'],
+  mistakes:['膝蓋往內夾','整個坐下去'],
+  note:'等一下深蹲的預演，不拿重量。',
+  focus:'膝蓋對準腳尖',
+  std:{ anchor:{joint:'an', at:[0,5]}, arrow:{j:'hip', a:0, b:1, off:[-20,0]},
+    props:[{type:'box', under:'hip', frame:1, gap:9, w:34, back:'left', dx:-4}],
+    frames:[ F(S({ua:-80, fa:-80}),1600,300), F(S({torso:65, ua:-10, fa:-10, th:-35, sh:-108}),1200,250) ] }
+};
+EX.bwsquat.simple = EX.bwsquat.std;
+
+/* 低衝擊 HIIT：不跳、雙腳不離地太久 */
+EX.hiitmarch = {
+  name:'快速抬膝踏步', gear:'有支撐的鞋', kind:'hold', secs:20, min:15, max:40,
+  tempo:'越快越好，但不跳',
+  cues:['快速交替抬膝','手用力前後擺','腳掌輕放，不要跺地'],
+  mistakes:['變成跳躍','往後仰'],
+  note:'高抬腿的低衝擊版：沒有跳起來，膝蓋和腳踝不會受衝擊。',
+  focus:'快，但不跳',
+  std:{ anchor:{mode:'ground', at:[0,5]}, frames: marchFrames(-25, -110, 45, 220, 0) },
+  simple:{ label:'正常抬膝', desc:'膝蓋抬低一點、速度慢一點。', anchor:{mode:'ground', at:[0,5]}, frames: marchFrames(-55, -120, 30, 320, 0) }
+};
+const PUNCH0 = S({th:-84, th2:-98, sh:-90, sh2:-90, ua:-65, fa:95, ua2:-65, fa2:95});
+EX.punch = {
+  name:'站姿快速出拳', gear:'徒手（可拿最輕的啞鈴）', kind:'hold', secs:20, min:15, max:40,
+  tempo:'左右快速交替',
+  cues:['雙腳前後站穩，膝蓋微彎','左右手快速往前出拳','肚子出力，身體不要晃'],
+  mistakes:['手肘打直鎖死','聳肩'],
+  note:'腳不離地，心跳一樣衝得上來。',
+  focus:'腳站穩、手出力',
+  std:{ anchor:{mode:'ground', at:[0,5]},
+    frames:[ F(PUNCH0,160,40), F(Object.assign({}, PUNCH0, {ua:-5, fa:0}),160,40), F(PUNCH0,160,40), F(Object.assign({}, PUNCH0, {ua2:-5, fa2:0}),160,40) ] },
+  simple:{ label:'慢慢出拳', desc:'速度放慢，出拳時吐氣。', anchor:{mode:'ground', at:[0,5]},
+    frames:[ F(PUNCH0,300,60), F(Object.assign({}, PUNCH0, {ua:-5, fa:0}),300,60), F(PUNCH0,300,60), F(Object.assign({}, PUNCH0, {ua2:-5, fa2:0}),300,60) ] }
+};
+EX.squatreach = {
+  name:'深蹲上舉', gear:'椅子', kind:'hold', secs:20, min:15, max:40,
+  tempo:'穩穩的節奏',
+  cues:['屁股往後輕碰椅子','站起來時雙手往上伸','腳跟全程貼地'],
+  mistakes:['膝蓋往內夾','碰椅子時直接坐下'],
+  note:'用椅子當深度標記，不跳也能讓心跳上來。',
+  focus:'腳跟貼地',
+  std:{ anchor:{joint:'an', at:[0,5]}, arrow:{j:'wr', a:0, b:1, off:[10,0]},
+    props:[{type:'box', under:'hip', frame:0, gap:9, w:34, back:'left', dx:-4}],
+    frames:[ F(S({torso:65, ua:-10, fa:-10, ua2:-10, fa2:-10, th:-35, sh:-108}),700,80), F(S({ua:95, fa:95, ua2:95, fa2:95}),700,80) ] },
+  simple:{ label:'淺蹲', desc:'椅子墊高，手只舉到肩膀高度。', anchor:{joint:'an', at:[0,5]}, arrow:{j:'wr', a:0, b:1, off:[10,0]},
+    props:[{type:'box', under:'hip', frame:0, gap:9, w:34, back:'left', dx:-4}],
+    frames:[ F(S({torso:73, ua:-20, fa:-20, ua2:-20, fa2:-20, th:-52, sh:-102}),800,80), F(S({ua:0, fa:0, ua2:0, fa2:0}),800,80) ] }
+};
+const INC = {torso:42, neck:45, th:-138, sh:-138, ft:-12, th2:-138, sh2:-138, ft2:-12, ua:-62, fa:-62, ua2:-62, fa2:-62};
+EX.climber = {
+  name:'扶桌登山者', gear:'穩固的桌子或流理台', kind:'hold', secs:20, min:15, max:40,
+  tempo:'左右交替，不跳',
+  cues:['雙手撐在穩固的桌邊','膝蓋輪流往胸口拉','身體保持一直線'],
+  mistakes:['用跳的換腳','屁股翹太高'],
+  note:'手撐高處比趴在地上輕鬆很多，也不用跳。桌子一定要穩、不會滑。',
+  focus:'膝蓋往胸口拉',
+  std:{ anchor:{joint:'wr', at:[0,49]}, props:[{type:'box', under:'wr', frame:0, gap:4, w:40, style:'table', dx:4}],
+    frames:[ F(INC,260,40), F(Object.assign({}, INC, {th:-40, sh:-150, ft:-60}),260,40), F(INC,260,40), F(Object.assign({}, INC, {th2:-40, sh2:-150, ft2:-60}),260,40) ] },
+  simple:{ label:'慢慢抬膝', desc:'一次一腳，慢慢把膝蓋往前抬。', anchor:{joint:'wr', at:[0,49]}, props:[{type:'box', under:'wr', frame:0, gap:4, w:40, style:'table', dx:4}],
+    frames:[ F(INC,500,100), F(Object.assign({}, INC, {th:-65, sh:-160, ft:-70}),500,100), F(INC,500,100), F(Object.assign({}, INC, {th2:-65, sh2:-160, ft2:-70}),500,100) ] }
+};
+
 for (const id in EX){ EX[id].id = id; }
 
 /* ---------- 足部特寫 ---------- */
