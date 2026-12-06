@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Voxel Beasts - Evolution Collection | Live 3D Showcase - BluePudding</title>
+<title>Voxel Beasts: Evolution Collection - 50 evolution lines, 100 animated forms | Live 3D Showcase</title>
 <style>
   html, body { margin:0; height:100%; background:#0b0e16; color:#e8ecf5; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
   #unity-canvas { position:fixed; inset:0; width:100%; height:100%; display:block; background:#0f121b; outline:none; }
@@ -18,7 +18,7 @@
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
-<div id="loading"><div class="card"><h1>VOXEL BEASTS</h1><p>100 animated creatures &middot; 50 evolution lines</p><div id="bar"><div id="fill"></div></div></div></div>
+<div id="loading"><div class="card"><h1>VOXEL BEASTS</h1><p>50 evolution lines &middot; 100 animated forms</p><div id="bar"><div id="fill"></div></div></div></div>
 <div id="error"></div>
 <script src="Build/WebGL_beasts.loader.js"></script>
 <script>
@@ -35,7 +35,7 @@
   .then(function () { document.getElementById("loading").style.display = "none"; canvas.focus(); })
   .catch(function (m) { var e = document.getElementById("error"); e.textContent = m; e.style.display = "block"; });
   canvas.addEventListener("mousedown", function () { canvas.focus(); });
-  window.addEventListener("keydown", function (e) { if (["ArrowLeft","ArrowRight"," "].indexOf(e.key) >= 0) e.preventDefault(); });
+  window.addEventListener("keydown", function (e) { if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"," "].indexOf(e.key) >= 0) e.preventDefault(); });
 </script>
 </body>
 </html>
