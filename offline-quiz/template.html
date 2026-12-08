@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1d5fa8">
+<title>__TITLE__</title>
+<!--PWA-->
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1f2328;--mute:#5b6470;--line:#d8dde3;--accent:#1d5fa8;--ok:#2e7d32;--okbg:#e6f4ea;--bad:#c0392b;--badbg:#fdecea;--warn:#b86e00}
+@media (prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2228;--ink:#e7eaee;--mute:#9aa4af;--line:#333a42;--accent:#5b9be0;--ok:#5cc46a;--okbg:#1d3324;--bad:#ef6b5e;--badbg:#3a1f1c;--warn:#e0a040}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;font-size:16px;line-height:1.55;-webkit-text-size-adjust:100%}
+.qz-main{display:block;max-width:720px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:1.35rem;margin:6px 0 2px}
+h2{font-size:1rem;color:var(--mute);margin:20px 0 8px;font-weight:600}
+.sub{color:var(--mute);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.mode{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;color:var(--ink);font:inherit}
+.mode b{display:block;font-size:1.05rem;margin-bottom:2px}
+.mode span{color:var(--mute);font-size:.85rem}
+.mode.primary{border:2px solid var(--accent)}
+.cat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;min-height:52px;cursor:pointer;color:var(--ink);font:inherit}
+.cat .no{color:var(--mute);width:1.6em;flex:none;font-variant-numeric:tabular-nums}
+.cat .nm{flex:1;font-weight:500}
+.cat .st{font-size:.82rem;color:var(--accent);flex:none;font-variant-numeric:tabular-nums}
+.cat .st.full{color:var(--ok)}
+.bar{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.bar .grow{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 14px;font:inherit;cursor:pointer;min-height:42px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;flex:1}
+.prog i{display:block;height:100%;background:var(--accent)}
+.qt{font-weight:600;margin:4px 0 12px;white-space:pre-wrap}
+.tag{display:inline-block;font-size:.75rem;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px}
+.tag.mc{color:var(--warn);border-color:var(--warn)}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:8px;cursor:pointer;color:var(--ink);font:inherit}
+.opt .L{flex:none;font-weight:700;color:var(--mute);width:1.2em}
+.opt.sel{border:2px solid var(--accent)}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.no{background:var(--badbg);border-color:var(--bad)}
+.opt.miss{border:2px dashed var(--ok)}
+.ex{border-left:4px solid var(--ok);background:var(--okbg);border-radius:8px;padding:10px 12px;margin:10px 0}
+.ex.bad{border-color:var(--bad);background:var(--badbg)}
+.ex b{display:block;margin-bottom:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.big{font-size:2.4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.res-q{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.hint{color:var(--mute);font-size:.82rem;margin-top:14px}
+.timer{font-variant-numeric:tabular-nums;font-weight:600}
+.timer.low{color:var(--bad)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="qz-main" id="qzroot"></main>
+<script>
+const DATA = /*DATA*/;
+// DATA = {id,title,sub,exam:{n,mins},cats:[{id,name,group}],qs:[{id,c,k:'sc'|'mc',q,o:[...],a:[idx...],e,ref}]}
+const $ = s => document.querySelector(s);
+const app = $('#qzroot');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const KEY = k => 'oq_' + DATA.id + '_' + k;
+const store = { get(k, d) { try { const v = localStorage.getItem(KEY(k)); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+                set(k, v) { try { localStorage.setItem(KEY(k), JSON.stringify(v)); } catch (e) {} } };
+let wrong = new Set(store.get('wrong', []));
+let best = store.get('best', {});
+let done = new Set(store.get('done', []));
+const save = () => { store.set('wrong', [...wrong]); store.set('best', best); store.set('done', [...done]); };
+const byId = Object.fromEntries(DATA.qs.map(q => [q.id, q]));
+const catQ = c => DATA.qs.filter(q => q.c === c);
+let timer = null;
+
+// 每題顯示前把選項洗牌
+function prep(q) {
+  const idx = shuffle(q.o.map((_, i) => i));
+  return { q, opts: idx.map(i => ({ t: q.o[i], c: q.a.includes(i) })), ans: q.k === 'mc' ? new Set() : null };
+}
+function correct(p) {
+  if (p.q.k === 'mc') return p.ans && p.ans.size > 0 && p.opts.every((o, i) => o.c === p.ans.has(i));
+  return p.ans != null && p.opts[p.ans].c;
+}
+const ansText = p => p.opts.map((o, i) => o.c ? 'ABCDE'[i] : '').join('');
+
+function home() {
+  clearInterval(timer);
+  let g = '', cats = '';
+  DATA.cats.forEach((c, i) => {
+    if (c.group !== g) { g = c.group; cats += `<h2>${esc(g)}</h2>`; }
+    const n = catQ(c.id).length, v = best[c.id];
+    cats += `<button class="cat" data-c="${c.id}"><span class="no">${i + 1}</span><span class="nm">${esc(c.name)}</span><span class="st ${v === n ? 'full' : ''}">${v == null ? n + ' 題' : (v === n ? '✓ ' : '最佳 ') + v + '/' + n}</span></button>`;
+  });
+  app.innerHTML = `<h1>${esc(DATA.title)}</h1><div class="sub">${esc(DATA.sub)}｜共 ${DATA.qs.length} 題｜做過 ${done.size} 題｜離線可用</div>
+  <div class="modes">
+    <button class="mode primary" id="m-exam"><b>📝 模擬考</b><span>隨機 ${DATA.exam.n} 題、${DATA.exam.mins} 分鐘，交卷後看詳解</span></button>
+    <button class="mode" id="m-wrong"><b>📕 錯題本 ${wrong.size}</b><span>答錯的題目自動收進來，答對就移出</span></button>
+    <button class="mode" id="m-new"><b>🆕 沒做過的</b><span>還有 ${DATA.qs.length - done.size} 題沒做過</span></button>
+    <button class="mode" id="m-all"><b>🔀 全部隨機</b><span>所有題目打亂練習</span></button>
+  </div>
+  ${cats}
+  <p class="hint">練習模式選完馬上看答案和解析。紀錄只存在這台裝置的瀏覽器裡。<button class="btn" id="reset" style="min-height:30px;padding:2px 10px;margin-left:6px">清除紀錄</button></p>`;
+  $('#m-exam').onclick = exam;
+  $('#m-wrong').onclick = () => wrong.size && practice(shuffle([...wrong].filter(id => byId[id])), '錯題本');
+  $('#m-new').onclick = () => { const l = DATA.qs.filter(q => !done.has(q.id)).map(q => q.id); l.length && practice(shuffle(l), '沒做過的'); };
+  $('#m-all').onclick = () => practice(shuffle(DATA.qs.map(q => q.id)), '全部隨機');
+  app.querySelectorAll('.cat').forEach(b => b.onclick = () => {
+    const c = b.dataset.c, ks = DATA.cats.map(x => x.id), nx = ks[ks.indexOf(c) + 1];
+    practice(catQ(c).map(q => q.id), DATA.cats.find(x => x.id === c).name, { cat: c, next: nx });
+  });
+  let armed = false;
+  $('#reset').onclick = e => {
+    if (!armed) { armed = true; e.target.textContent = '再按一次確定清除'; setTimeout(() => { armed = false; e.target.textContent = '清除紀錄'; }, 3000); return; }
+    wrong = new Set(); best = {}; done = new Set(); save(); home();
+  };
+  window.scrollTo(0, 0);
+}
+
+function qHTML(p, n, total, title) {
+  const mc = p.q.k === 'mc';
+  return `<div class="card"><div class="sub"><span class="tag ${mc ? 'mc' : ''}">${mc ? '複選（選出所有正確的）' : '單選'}</span>${esc(title)}　${n} / ${total}${p.q.ref ? '　<span class="tag">參考答案</span>' : ''}</div>
+  <div class="qt">${esc(p.q.q)}</div>
+  ${p.opts.map((o, i) => `<button class="opt" data-i="${i}"><span class="L">${'ABCDE'[i]}</span><span>${esc(o.t)}</span></button>`).join('')}
+  <div class="fb"></div></div>`;
+}
+function mark(el, p) {
+  el.querySelectorAll('.opt').forEach((b, i) => {
+    const s = p.q.k === 'mc' ? p.ans.has(i) : p.ans === i, c = p.opts[i].c;
+    b.classList.remove('sel'); b.disabled = true;
+    if (s && c) b.classList.add('ok'); else if (s) b.classList.add('no'); else if (c) b.classList.add('miss');
+  });
+}
+function exHTML(p, ok) {
+  return `<div class="ex ${ok ? '' : 'bad'}"><b>${ok ? '✓ 答對' : '✗ 答錯，' + (p.q.ref ? '參考答案' : '正確答案') + '是 ' + ansText(p)}</b>${esc(p.q.e)}</div>`;
+}
+
+function practice(ids, title, opt = {}) {
+  clearInterval(timer);
+  let i = 0, ok = 0, bad = 0;
+  const show = () => {
+    if (i >= ids.length) return finish();
+    const p = prep(byId[ids[i]]);
+    app.innerHTML = `<div class="bar"><button class="btn" id="bk">← 首頁</button><div class="prog"><i style="width:${i / ids.length * 100}%"></i></div><span class="sub">✓${ok} ✗${bad}</span></div>` + qHTML(p, i + 1, ids.length, title);
+    const card = app.querySelector('.card'), fb = card.querySelector('.fb');
+    $('#bk').onclick = home;
+    const submit = () => {
+      const right = correct(p);
+      right ? ok++ : bad++;
+      done.add(p.q.id); right ? wrong.delete(p.q.id) : wrong.add(p.q.id); save();
+      mark(card, p);
+      fb.innerHTML = exHTML(p, right) + `<div class="row"><button class="btn primary" id="nx">${i + 1 < ids.length ? '下一題 →' : '看結果'}</button></div>`;
+      $('#nx').onclick = () => { i++; show(); window.scrollTo(0, 0); };
+      $('#nx').focus();
+    };
+    card.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const k = +b.dataset.i;
+      if (p.q.k === 'mc') {
+        p.ans.has(k) ? p.ans.delete(k) : p.ans.add(k); b.classList.toggle('sel');
+        if (!fb.querySelector('#chk')) { fb.innerHTML = '<div class="row"><button class="btn primary" id="chk">確定</button></div>'; $('#chk').onclick = () => p.ans.size && submit(); }
+      } else { p.ans = k; submit(); }
+    });
+  };
+  const finish = () => {
+    if (opt.cat) { best[opt.cat] = Math.max(best[opt.cat] || 0, ok); save(); }
+    app.innerHTML = `<div class="card"><div class="sub">${esc(title)}</div><div class="big">${ok} / ${ids.length}</div>
+      <div class="row"><button class="btn primary" id="again">再做一次</button>${opt.next ? `<button class="btn" id="nc">下一類 →</button>` : ''}<button class="btn" id="hm">回首頁</button></div></div>`;
+    $('#again').onclick = () => practice(shuffle(ids), title, opt);
+    $('#hm').onclick = home;
+    if (opt.next) $('#nc').onclick = () => practice(catQ(opt.next).map(q => q.id), DATA.cats.find(x => x.id === opt.next).name, { cat: opt.next, next: DATA.cats[DATA.cats.findIndex(x => x.id === opt.next) + 1]?.id });
+  };
+  show(); window.scrollTo(0, 0);
+}
+
+function exam() {
+  clearInterval(timer);
+  const items = shuffle(DATA.qs).slice(0, DATA.exam.n).map(prep);
+  let left = DATA.exam.mins * 60, submitted = false;
+  app.innerHTML = `<div class="bar"><button class="btn" id="bk">← 首頁</button><span class="timer" id="tm"></span><span class="grow"></span><span class="sub" id="cnt"></span><button class="btn primary" id="sub">交卷</button></div><div id="res"></div><div id="paper"></div>`;
+  const paper = $('#paper');
+  items.forEach((p, n) => {
+    const d = document.createElement('div');
+    d.innerHTML = qHTML(p, n + 1, items.length, '模擬考');
+    const card = d.firstElementChild; paper.appendChild(card);
+    card.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      if (submitted) return;
+      const k = +b.dataset.i;
+      if (p.q.k === 'mc') { p.ans.has(k) ? p.ans.delete(k) : p.ans.add(k); b.classList.toggle('sel'); }
+      else { p.ans = k; card.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', x === b)); }
+      upd();
+    });
+  });
+  const answered = () => items.filter(p => p.q.k === 'mc' ? p.ans.size : p.ans != null).length;
+  const upd = () => { $('#cnt').textContent = answered() + '/' + items.length; };
+  const tick = () => { left--; const m = Math.max(0, left) / 60 | 0, s = Math.max(0, left) % 60; $('#tm').textContent = m + ':' + String(s).padStart(2, '0'); $('#tm').classList.toggle('low', left <= 300); if (left <= 0) submit(); };
+  left++; tick(); upd();
+  timer = setInterval(tick, 1000);
+  let armBack = false, armSub = false;
+  $('#bk').onclick = () => { if (submitted || !answered() || armBack) return home(); armBack = true; $('#bk').textContent = '再按一次離開'; setTimeout(() => { armBack = false; if (!submitted) $('#bk').textContent = '← 首頁'; }, 2500); };
+  $('#sub').onclick = () => { const un = items.length - answered(); if (un > 0 && !armSub) { armSub = true; $('#sub').textContent = `還有 ${un} 題沒寫，再按一次交卷`; setTimeout(() => { armSub = false; if (!submitted) $('#sub').textContent = '交卷'; }, 3000); return; } submit(); };
+  function submit() {
+    if (submitted) return; submitted = true; clearInterval(timer); $('#sub').remove();
+    let ok = 0;
+    paper.querySelectorAll('.card').forEach((card, n) => {
+      const p = items[n], r = correct(p); if (r) ok++;
+      done.add(p.q.id); r ? wrong.delete(p.q.id) : wrong.add(p.q.id);
+      mark(card, p); card.querySelector('.fb').innerHTML = exHTML(p, r);
+    });
+    save();
+    const used = DATA.exam.mins * 60 - Math.max(0, left);
+    $('#res').innerHTML = `<div class="card"><div class="sub">模擬考成績（用時 ${used / 60 | 0} 分 ${used % 60} 秒）</div><div class="big">${Math.round(ok / items.length * 100)} 分</div><div class="sub">答對 ${ok} / ${items.length} 題，答錯的已收進錯題本。往下滑看每題詳解。</div>
+      <div class="row"><button class="btn primary" id="again">再考一份</button><button class="btn" id="hm">回首頁</button></div></div>`;
+    $('#again').onclick = exam; $('#hm').onclick = home;
+    window.scrollTo(0, 0);
+  }
+  window.scrollTo(0, 0);
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toUpperCase(), i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'ABCD'.indexOf(k);
+  if (i >= 0) { const b = app.querySelectorAll('.card .opt')[i]; if (b && !b.disabled && !$('#paper')) b.click(); }
+  else if (e.key === 'Enter') { const b = $('#nx') || $('#chk'); if (b) b.click(); }
+});
+home();
+</script>
+<!--SW-->
+</body>
+</html>
