@@ -73,8 +73,10 @@
     var statusEl = document.getElementById("status"), errorEl = document.getElementById("error"), instance = null;
     function showError(m) { errorEl.textContent = m; errorEl.style.display = "block"; }
     var buildUrl = "Build";
+    // Large data file lives on the showcase-data branch (GitHub Pages has a 1 GB site limit)
+    var DATA_BASE = "https://raw.githubusercontent.com/Jojopado/apps/showcase-data/japanese-gacha-shop/";
     var config = {
-      dataUrl: buildUrl + "/JGS_webbuild.data.unityweb",
+      dataUrl: DATA_BASE + "JGS_webbuild.data.unityweb",
       frameworkUrl: buildUrl + "/JGS_webbuild.framework.js.unityweb",
       codeUrl: buildUrl + "/JGS_webbuild.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",

@@ -73,8 +73,10 @@
     var statusEl = document.getElementById("status"), errorEl = document.getElementById("error"), instance = null;
     function showError(m) { errorEl.textContent = m; errorEl.style.display = "block"; }
     var buildUrl = "Build";
+    // Large data file lives on the showcase-data branch (GitHub Pages has a 1 GB site limit)
+    var DATA_BASE = "https://raw.githubusercontent.com/Jojopado/apps/showcase-data/japanese-convenience-store/";
     var config = {
-      dataUrl: buildUrl + "/JCS_webbuild.data.unityweb",
+      dataUrl: DATA_BASE + "JCS_webbuild.data.unityweb",
       frameworkUrl: buildUrl + "/JCS_webbuild.framework.js.unityweb",
       codeUrl: buildUrl + "/JCS_webbuild.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
@@ -90,7 +92,7 @@
       var total = parts.reduce(function (a, p) { return a + p.size; }, 0), done = 0, blobs = [];
       return parts.reduce(function (chain, p) {
         return chain.then(function () {
-          return fetch(buildUrl + "/" + p.file).then(function (r) {
+          return fetch(DATA_BASE + p.file).then(function (r) {
             if (!r.ok) throw new Error("HTTP " + r.status + " for " + p.file);
             var reader = r.body.getReader(), chunks = [];
             function pump() {

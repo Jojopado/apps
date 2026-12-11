@@ -68,8 +68,10 @@
     var instance = null;
     function showError(msg) { errorEl.textContent = msg; errorEl.style.display = "block"; }
     var buildUrl = "Build";
+    // Large data file lives on the showcase-data branch (GitHub Pages has a 1 GB site limit)
+    var DATA_BASE = "https://raw.githubusercontent.com/Jojopado/apps/showcase-data/tactical-fps-mega/";
     var config = {
-      dataUrl: buildUrl + "/TFM_webbuild.data.unityweb",
+      dataUrl: DATA_BASE + "TFM_webbuild.data.unityweb",
       frameworkUrl: buildUrl + "/TFM_webbuild.framework.js.unityweb",
       codeUrl: buildUrl + "/TFM_webbuild.wasm.unityweb",
       streamingAssetsUrl: "StreamingAssets",
@@ -81,12 +83,12 @@
     };
     // Filled in by the build script when the data file is larger than the host's file limit (GitHub: 100 MB):
     // the parts are downloaded, joined into one Blob and handed to the Unity loader.
-    var DATA_PARTS = [{"file":"TFM_webbuild.data.unityweb.part0","size":94371840},{"file":"TFM_webbuild.data.unityweb.part1","size":7098622}];
+    var DATA_PARTS = [{"file":"TFM_webbuild.data.unityweb.part0","size":94371840},{"file":"TFM_webbuild.data.unityweb.part1","size":75752785}];
     function fetchParts(parts, onProgress) {
       var total = parts.reduce(function (a, p) { return a + p.size; }, 0), done = 0, blobs = [];
       return parts.reduce(function (chain, p) {
         return chain.then(function () {
-          return fetch(buildUrl + "/" + p.file).then(function (r) {
+          return fetch(DATA_BASE + p.file).then(function (r) {
             if (!r.ok) throw new Error("HTTP " + r.status + " for " + p.file);
             var reader = r.body.getReader(), chunks = [];
             function pump() {
