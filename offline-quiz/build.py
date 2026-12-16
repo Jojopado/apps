@@ -28,9 +28,17 @@ for s in range(0, len(ep), 20):
     chunk = ep[s:s + 20]; cid = f'e{s // 20 + 1}'
     ic.append(dict(id=cid, name=f'EPCIE 題庫 第 {chunk[0]["n"]}–{chunk[-1]["n"]} 題', group='EPCIE 題庫 V.250901（官方答案）'))
     iq += [dict(id=q['id'], c=cid, k='sc', q=q['q'], o=q['o'], a=[q['a']], e=q['e']) for q in chunk]
-ic.append(dict(id='x', name='正式卷 M／N 版：題庫沒有的 10 題', group='正式卷補充（參考答案）'))
+ic.append(dict(id='x', name='正式卷 M／N 版：題庫沒有的 18 題', group='正式卷補充（參考答案）'))
 iq += [dict(id=q['id'], c='x', k='sc', q=q['q'], o=q['o'], a=[q['a']], e=q['e'], ref=1) for q in d['questions'] if q['g'] == 'epx']
-IOT = dict(id='iotepcie', title='IoT 期末證照 EPCIE', sub='12/22 證照｜EPCIE 題庫 171＋正式卷補充 10',
+# M／N 正式卷考過、EPCIE 題庫沒有、但舊題庫有的 8 題（答案取自舊題庫；M35 用正式卷的題目文字）
+byid = {q['id']: q for q in d['questions']}
+PAPER_OLD = {'M22': 'a1-214', 'M27': 'a1-208', 'M35': 'a1-173', 'N6': 'prac-75', 'N12': 'ipas-12', 'N14': 'ipas-31', 'N22': 'a1-197', 'N23': 'a1-248'}
+for tag, i in PAPER_OLD.items():
+    q = dict(byid[i])
+    if tag == 'M35':
+        q.update(q='物聯網中有許多智慧裝置，其所使用的通訊協定，大都運行在 ISM 頻段上。請問大量的智慧裝置在 ISM 頻段上通訊會產生什麼問題？', o=['降低雜訊問題', '造成碰撞干擾', '增加傳輸效能', '充份使用頻寬'], a=1)
+    iq.append(dict(id=q['id'], c='x', k='sc', q=q['q'], o=q['o'], a=[q['a']], e=q['e'], ref=1))
+IOT = dict(id='iotepcie', title='IoT 期末證照 EPCIE', sub='12/22 證照｜EPCIE 題庫 171＋正式卷補充 18',
            exam=dict(n=40, mins=50), cats=ic, qs=iq)
 
 for D in (RWST, IOT):
