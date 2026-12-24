@@ -86,7 +86,7 @@
       showBanner: function (msg, type) { if (type === "error") showError(msg); else console.warn(msg); }
     };
     // Filled in by web_build.sh when the data file is larger than GitHub's 100 MB limit (parts are joined in the browser)
-    var DATA_PARTS = [{"file":"JRS_webbuild.data.unityweb.part0","size":94371840},{"file":"JRS_webbuild.data.unityweb.part1","size":4638132}];
+    var DATA_PARTS = [{"file":"JRS_webbuild.data.unityweb.part0","size":94371840},{"file":"JRS_webbuild.data.unityweb.part1","size":22205204}];
     function fetchParts(parts, onProgress) {
       var total = parts.reduce(function (a, p) { return a + p.size; }, 0), done = 0, blobs = [];
       return parts.reduce(function (chain, p) {
