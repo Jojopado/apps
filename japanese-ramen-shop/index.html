@@ -58,7 +58,7 @@
       <div id="error"></div>
     </div>
     <footer>
-      <span><b>E</b> pick up / open · <b>R</b> flip · <b>M</b> areas · <b>1</b>–<b>0</b> jump · <b>Tab</b> walk/fly · <b>O</b> open everything · <b>G</b> quality · <b>H</b> keys · <b>Esc</b> free the mouse</span>
+      <span><b>Click</b> pick up / put back · <b>E</b> open / close · <b>R</b> flip · <b>M</b> areas · <b>1</b>–<b>0</b> jump · <b>Tab</b> walk/fly · <b>O</b> open everything · <b>G</b> quality · <b>H</b> keys · <b>Esc</b> free the mouse</span>
       <span><b>WASD</b> move · <b>mouse</b> look · <b>right mouse</b> zoom · <b>Space</b> / <b>C</b> up / down (fly)</span>
       <span>Everything shown is in the package · Desktop Chrome / Edge / Firefox</span>
     </footer>
@@ -86,7 +86,7 @@
       showBanner: function (msg, type) { if (type === "error") showError(msg); else console.warn(msg); }
     };
     // Filled in by web_build.sh when the data file is larger than GitHub's 100 MB limit (parts are joined in the browser)
-    var DATA_PARTS = [{"file":"JRS_webbuild.data.unityweb.part0","size":94371840},{"file":"JRS_webbuild.data.unityweb.part1","size":22642079}];
+    var DATA_PARTS = [{"file":"JRS_webbuild.data.unityweb.part0","size":94371840},{"file":"JRS_webbuild.data.unityweb.part1","size":30744807}];
     function fetchParts(parts, onProgress) {
       var total = parts.reduce(function (a, p) { return a + p.size; }, 0), done = 0, blobs = [];
       return parts.reduce(function (chain, p) {
