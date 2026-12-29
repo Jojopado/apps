@@ -87,7 +87,7 @@
       showBanner: function (msg, type) { if (type === "error") showError(msg); else console.warn(msg); }
     };
     // Filled in by web_build.sh when the data file is larger than GitHub's 100 MB limit (parts are joined in the browser)
-    var DATA_PARTS = [{"file":"JSM_webbuild.data.unityweb.part0","size":94371840},{"file":"JSM_webbuild.data.unityweb.part1","size":30050059}];
+    var DATA_PARTS = [{"file":"JSM_webbuild.data.unityweb.part0","size":94371840},{"file":"JSM_webbuild.data.unityweb.part1","size":37523077}];
     function fetchParts(parts, onProgress) {
       var total = parts.reduce(function (a, p) { return a + p.size; }, 0), done = 0, blobs = [];
       return parts.reduce(function (chain, p) {
@@ -112,6 +112,14 @@
       fetchParts(DATA_PARTS, function (p) { fill.style.width = Math.round(p * 80) + "%"; })
         .then(function (u) { config.dataUrl = u; boot(); }).catch(function (e) { showError("Download failed: " + e); });
     }
+    // the loading screen stays until the showcase has drawn one of everything (no stutter on the first walk)
+    var ready = false, opened = false;
+    function open_() {
+      if (opened) return; opened = true;
+      document.getElementById("loading").style.display = "none"; canvas.focus(); setQuality(qmode); requestAnimationFrame(tick);
+    }
+    window.jsmProgress = function (p) { statusEl.textContent = "Stocking the shelves… " + Math.round(p * 100) + "%"; };
+    window.jsmReady = function () { ready = true; window.jsmLive = performance.now(); if (instance) open_(); };
     function boot() {
       var s = document.createElement("script");
       s.src = buildUrl + "/JSM_webbuild.loader.js";
@@ -120,26 +128,34 @@
           fill.style.width = Math.round(p * 100) + "%";
           if (p >= 0.9) statusEl.textContent = "Opening the store…";
         }).then(function (inst) {
-          instance = inst; document.getElementById("loading").style.display = "none"; canvas.focus();
-          setQuality(qmode);
-          requestAnimationFrame(tick);
+          instance = inst; if (ready) open_();
         }).catch(function (e) { showError(String(e)); });
       };
       s.onerror = function () { showError("Could not load the showcase files."); };
       document.body.appendChild(s);
     }
     // 畫質：High = 原解析度（最多 1.25 倍）；Balanced = 1 倍起跳，連續 3 秒低於 40 fps 就降低渲染解析度（最低 0.6），順了再慢慢升回來
-    var qmode = localStorage.getItem("jsm_quality") || "balanced", scale = 1, lowSec = 0, highSec = 0, frames = 0, last = performance.now();
+    var qmode = localStorage.getItem("jsm_quality") || "balanced", scale = 1, top_ = 1, lowSec = 0, highSec = 0, frames = 0, last = performance.now();
     function applyScale(v) {
       scale = v;
       config.devicePixelRatio = v;
       if (instance && instance.Module) { instance.Module.devicePixelRatio = v; window.dispatchEvent(new Event("resize")); }
     }
+    var gpu_ = null;
+    function gpuName() {
+      if (gpu_ !== null) return gpu_;
+      try { var g = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" }), e = g.getExtension("WEBGL_debug_renderer_info"); gpu_ = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension("WEBGL_lose_context").loseContext(); }
+      catch (x) { gpu_ = ""; }
+      return gpu_;
+    }
     function setQuality(m) {
       qmode = m; localStorage.setItem("jsm_quality", m);
       document.getElementById("qBal").classList.toggle("on", m === "balanced");
       document.getElementById("qHigh").classList.toggle("on", m === "high");
-      applyScale(m === "high" ? Math.min(window.devicePixelRatio || 1, 1.25) : 1);
+      // Balanced starts at about 1.4 million pixels (1.0 million on integrated graphics) and adapts from there
+      var px = Math.max(1, canvas.clientWidth * canvas.clientHeight), slow = /Intel|UHD|Iris|Vega|Radeon\(TM\) Graphics|SwiftShader|Basic Render/i.test(gpuName());
+      top_ = Math.min(1, Math.sqrt((slow ? 1.3e6 : 2.1e6) / px));
+      applyScale(m === "high" ? Math.min(window.devicePixelRatio || 1, 1.25) : top_);
       lowSec = highSec = 0;
     }
     function tick(t) {
@@ -148,9 +164,9 @@
         var fps = frames * 1000 / (t - last); frames = 0; last = t;
         // v1.2.2：Unity 在視窗 resize／全螢幕時會用 config 的值把解析度蓋回 1 → 每秒檢查一次，不一樣就套回目前的倍率
         if (instance && instance.Module && Math.abs((instance.Module.devicePixelRatio || 1) - scale) > 0.001) applyScale(scale);
-        if (qmode === "balanced" && !document.hidden && fps > 5) {   // 背景分頁／被節流時不算（v1.2.2）
+        if (qmode === "balanced" && !document.hidden && fps > 5 && window.jsmLive && t - window.jsmLive > 4000) {   // 背景分頁／被節流時不算（v1.2.2）
           if (fps < 40) { lowSec++; highSec = 0; if (lowSec >= 3 && scale > 0.6) { applyScale(Math.max(0.6, +(scale - 0.15).toFixed(2))); lowSec = 0; } }
-          else if (fps > 56) { highSec++; lowSec = 0; if (highSec >= 8 && scale < 1) { applyScale(Math.min(1, +(scale + 0.1).toFixed(2))); highSec = 0; } }
+          else if (fps > 56) { highSec++; lowSec = 0; if (highSec >= 5 && scale < top_) { applyScale(Math.min(top_, +(scale + 0.1).toFixed(2))); highSec = 0; } }
           else { lowSec = highSec = 0; }
         }
       }
