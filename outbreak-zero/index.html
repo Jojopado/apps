@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outbreak Zero</title>
+<style>
+html,body{margin:0;height:100%;background:#2b443f;color:#eef2e6;font-family:"Segoe UI",Arial,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#2b443f;outline:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#2b443f;padding:0 24px;text-align:center}
+#load h1{font-size:44px;letter-spacing:3px;margin:0 0 6px}
+#load p{margin:0 0 26px;color:#b9c6bd;font-size:16px}
+#bar{width:min(420px,80vw);height:10px;background:#1c2d29}
+#fill{height:100%;width:0;background:#ffcc0a}
+#msg{margin-top:14px;font-size:14px;color:#b9c6bd;min-height:20px}
+#full{position:fixed;transform:translateX(-50%);white-space:nowrap;display:none;background:#1c2d29;color:#eef2e6;border:0;padding:6px 12px;font-size:13px;cursor:pointer;opacity:.75}
+#full:hover{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="1"></canvas></div>
+<div id="load"><h1>OUTBREAK ZERO</h1><p>You are the virus. Play with a mouse and keyboard.</p><div id="bar"><div id="fill"></div></div><div id="msg">Loading</div></div>
+<button id="full">Full screen</button>
+<script>
+const c = document.getElementById('c'), msg = document.getElementById('msg'), full = document.getElementById('full');
+// 16:9 inside the window, never more pixels than 1600 x 900 (the game is heavy on the graphics card)
+function size() {
+  const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16, k = Math.min(devicePixelRatio || 1, 1600 / w);
+  c.style.width = Math.floor(w) + 'px'; c.style.height = Math.floor(h) + 'px'; c.width = Math.floor(w * k); c.height = Math.floor(h * k);
+  // the free gap between the two top panels
+  full.style.left = (innerWidth - w) / 2 + w * .733 + 'px'; full.style.top = (innerHeight - h) / 2 + h * .022 + 'px'; full.style.fontSize = Math.max(9, w * .0085) + 'px';
+}
+size(); addEventListener('resize', size);
+addEventListener('contextmenu', e => e.preventDefault());
+// keys the browser would take for itself
+addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Space' || /^F(5|8|9)$/.test(e.code) || /^(Arrow|Page)/.test(e.code) || (e.ctrlKey && /^(KeyA|Digit\d)$/.test(e.code))) e.preventDefault(); }, true);
+c.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+c.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); c.focus(); });
+full.onclick = () => { document.documentElement.requestFullscreen().catch(e => console.warn('full screen: ' + e.message)); c.focus(); };
+addEventListener('fullscreenchange', () => { full.style.display = document.fullscreenElement ? 'none' : 'block'; });
+if (/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)) msg.textContent = 'This game needs a mouse and keyboard. Please open it on a computer.';
+else {
+  const s = document.createElement('script'); s.src = 'Build/Web.loader.js';
+  s.onload = () => createUnityInstance(c, {
+    dataUrl: 'Build/Web.data.unityweb', frameworkUrl: 'Build/Web.framework.js.unityweb', codeUrl: 'Build/Web.wasm.unityweb',
+    streamingAssetsUrl: 'StreamingAssets', companyName: 'BluePudding', productName: 'Outbreak Zero', productVersion: '1.0', matchWebGLToCanvasSize: false,
+    errorHandler: (m) => { console.error(m); return true; }
+  }, p => { document.getElementById('fill').style.width = Math.round(p * 100) + '%'; msg.textContent = p < .9 ? 'Loading ' + Math.round(p / .9 * 100) + '%' : 'Building the town'; })
+    .then(u => { window.game = u; document.getElementById('load').style.display = 'none'; full.style.display = 'block'; c.focus(); })
+    .catch(e => { msg.textContent = 'The game could not start: ' + e; });
+  s.onerror = () => { msg.textContent = 'The game files could not be loaded. Please reload the page.'; };
+  document.body.appendChild(s);
+}
+</script>
+</body>
+</html>
